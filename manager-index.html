@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SONAR Hub | Smarte Cockpits für den Mittelstand</title>
+    <meta
+      name="description"
+      content="Postfach leer. Fristen im Griff. Wochenende gesichert. SONAR digitalisiert Posteingänge, überwacht Behörden- & Compliance-Fristen und strukturiert Ihre Akten schlüsselfertig."
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'monospace']
+            },
+            colors: {
+              brand: {
+                cyan: '#06b6d4',
+                blue: '#2563eb',
+                dark: '#020617',
+                card: '#0b1329',
+                border: '#1e293b'
+              }
+            }
+          }
+        }
+      };
+    </script>
+    <style>
+      .glow-cyan {
+        box-shadow: 0 0 45px -10px rgba(6, 182, 212, 0.25);
+      }
+      .grid-bg {
+        background-image: radial-gradient(rgba(6, 182, 212, 0.08) 1px, transparent 1px);
+        background-size: 32px 32px;
+      }
+    </style>
+  </head>
+  <body class="bg-[#020617] text-slate-100 font-sans antialiased selection:bg-cyan-500 selection:text-slate-950">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
