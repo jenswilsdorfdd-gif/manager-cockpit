@@ -3,8 +3,32 @@ import { supabase } from './supabase';
 import type { Session } from '@supabase/supabase-js';
 import InternalChat from './components/InternalChat';
 import Login from './components/Login';
+import PublicHubHome from './components/PublicHubHome';
+import PublicCockpitPage from './components/PublicCockpitPage';
+import { captureAffiliateRefFromUrl } from './utils/affiliate';
 
-// --- ANIMATIONEN & STYLES ---
+export type RouteMode = 'home' | 'cockpit' | 'management';
+
+function detectCurrentRoute(): RouteMode {
+  if (typeof window === 'undefined') return 'home';
+  const host = window.location.hostname.toLowerCase();
+  const path = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+
+  // Subdomain management.sonar-hub.de oder Pfad /management öffnet das geschützte interne Manager-Cockpit
+  if (host.startsWith('management.') || path === '/management' || path.startsWith('/management/')) {
+    return 'management';
+  }
+
+  // Produkt- & Technik-Deep-Dive-Unterseite für das SONAR Cockpit
+  if (path === '/cockpit' || path === '/cockpit.html') {
+    return 'cockpit';
+  }
+
+  // Standard: Öffentliche Dachmarken-Startseite (sonar-hub.de)
+  return 'home';
+}
+
+// --- ANIMATIONEN & STYLES (MANAGER COCKPIT) ---
 const styleSheet = `
   .fade-in {
     animation: fadeIn 0.3s ease-out forwards;
@@ -33,7 +57,7 @@ const styleSheet = `
   }
 `;
 
-// --- UNTERSEITEN (Aufgewertet) ---
+// --- UNTERSEITEN (MANAGER COCKPIT - UNVERÄNDERT ERHALTEN) ---
 const TaskManager = () => (
   <div className="fade-in" style={{ padding: '2.5rem', backgroundColor: '#111827', borderRadius: '16px', minHeight: '70vh', color: '#f9fafb', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)', borderTop: '4px solid #f43f5e' }}>
     <h2 style={{ marginTop: 0, color: '#f43f5e', fontSize: '1.8rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>📋 Aufgaben</h2>
@@ -48,12 +72,49 @@ const FinanceLedger = () => (
   </div>
 );
 
-// --- HAUPT-LAYOUT ---
+// --- HAUPT-LAYOUT & 3-WEGE-ROUTING ---
 export default function App() {
+  const [route, setRoute] = useState<RouteMode>(() => detectCurrentRoute());
   const [session, setSession] = useState<Session | null>(null);
   const [activeView, setActiveView] = useState<'dashboard' | 'tasks' | 'finance' | 'chat'>('dashboard');
 
-  // Supabase Auth Listener
+  // Partner-/Affiliate-Parameter (?ref=...) beim Einstieg sichern & Browser-Zurück/Vorwärts überwachen
+  useEffect(() => {
+    captureAffiliateRefFromUrl();
+
+    const handlePopState = () => {
+      setRoute(detectCurrentRoute());
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Sauberer SPA-Seitenwechsel ohne Neuladen
+  const navigateTo = (target: RouteMode, anchorId?: string) => {
+    if (typeof window !== 'undefined') {
+      const currentSearch = window.location.search || '';
+      const nextPath = target === 'home' ? '/' : target === 'cockpit' ? '/cockpit' : '/management';
+      const nextUrl = `${nextPath}${currentSearch}${anchorId ? `#${anchorId}` : ''}`;
+      window.history.pushState({}, '', nextUrl);
+      setRoute(target);
+
+      if (anchorId) {
+        setTimeout(() => {
+          const el = document.getElementById(anchorId);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth' });
+          } else {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        }, 60);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+  };
+
+  // Supabase Auth Listener (wird für das geschützte Management-Cockpit genutzt)
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
@@ -72,17 +133,48 @@ export default function App() {
     await supabase.auth.signOut();
   };
 
-  // Wenn nicht eingeloggt -> Zeige streng isolierten Login
+  // --- ÖFFENTLICHE ROUTE 1: DACHMARKEN-STARTSEITE (sonar-hub.de) ---
+  if (route === 'home') {
+    return <PublicHubHome onNavigate={navigateTo} />;
+  }
+
+  // --- ÖFFENTLICHE ROUTE 2: TECHNIK- & PRODUKT-DEEP-DIVE (/cockpit) ---
+  if (route === 'cockpit') {
+    return <PublicCockpitPage onNavigate={navigateTo} />;
+  }
+
+  // --- GESCHÜTZTE ROUTE 3: INTERNES SONAR MANAGER COCKPIT (/management & management.sonar-hub.de) ---
   if (!session) {
     return (
       <div style={{ minHeight: '100vh', backgroundColor: '#0b0f19', color: '#f9fafb', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
         <style>{styleSheet}</style>
+        <div style={{ maxWidth: '800px', margin: '0 auto', padding: '1.25rem 1.5rem 0 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={() => navigateTo('home')}
+            style={{
+              background: 'transparent',
+              border: '1px solid rgba(255,255,255,0.15)',
+              color: '#9ca3af',
+              padding: '0.45rem 0.9rem',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontSize: '0.85rem',
+              fontWeight: 600
+            }}
+          >
+            ← Zurück zu sonar-hub.de
+          </button>
+          <span style={{ fontSize: '0.75rem', color: '#6b7280', fontFamily: 'monospace' }}>
+            INTERNES HQ • MANAGEMENT-LOGIN
+          </span>
+        </div>
         <Login />
       </div>
     );
   }
 
-  // Wenn eingeloggt -> Zeige Dashboard
+  // Wenn eingeloggt -> Zeige Manager-Dashboard
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#0b0f19', color: '#f9fafb', padding: '2rem', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
       
@@ -102,8 +194,26 @@ export default function App() {
           </h1>
         </div>
 
-        {/* BEDIENELEMENTE (Zurück / Logout) */}
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+        {/* BEDIENELEMENTE (Zur Webseite / Zurück / Logout) */}
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="back-btn"
+            onClick={() => navigateTo('home')}
+            style={{
+              padding: '0.75rem 1rem',
+              backgroundColor: 'transparent',
+              color: '#06b6d4',
+              border: '1px solid rgba(6, 182, 212, 0.35)',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontWeight: '600',
+              fontSize: '0.85rem'
+            }}
+          >
+            Öffentliche Seite
+          </button>
+
           {activeView !== 'dashboard' && (
             <button 
               className="fade-in back-btn"
