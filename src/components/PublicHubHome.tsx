@@ -1,6 +1,7 @@
 // src/components/PublicHubHome.tsx
-// Öffentliche Dachmarken-Startseite (sonar-hub.de) im 3-Farben-Design: Empfang, Praxis-Trust & direkte Verlinkung auf die 3 Erklär-Unterseiten
+// Öffentliche Hauptseite (sonar-hub.de): Praxis-Trust, EU-Datenschutz & Nachhaltigkeit sowie direkte Verlinkung auf die 3 Unterseiten
 
+import { type MouseEvent } from 'react';
 import PublicLayout, {
   PublicAccessForm,
   SONAR_PALETTE,
@@ -13,6 +14,7 @@ interface PublicHubHomeProps {
 
 interface HubToolCard {
   id: 'cockpit' | 'foerdercockpit' | 'managercockpit';
+  href: string;
   badge: string;
   title: string;
   summary: string;
@@ -23,6 +25,7 @@ interface HubToolCard {
 const HUB_TOOLS: HubToolCard[] = [
   {
     id: 'cockpit',
+    href: '/cockpit',
     badge: 'Akten, Fristen & Versand',
     title: 'SONAR Cockpit',
     summary:
@@ -32,10 +35,11 @@ const HUB_TOOLS: HubToolCard[] = [
       'Schreiben vorbereiten & direkt mit Nachweis versenden',
       'Klare Monatspakete ab 250 € netto (0 € Einrichtung)',
     ],
-    ctaText: 'SONAR Cockpit ansehen',
+    ctaText: 'Zum SONAR Cockpit',
   },
   {
     id: 'foerdercockpit',
+    href: '/foerdercockpit',
     badge: 'Zuschüsse & Nachweise',
     title: 'SONAR Fördercockpit',
     summary:
@@ -45,10 +49,11 @@ const HUB_TOOLS: HubToolCard[] = [
       'Unterlagen zentral gebündelt statt E-Mail-Pingpong',
       'Saubere Zusammenarbeit zwischen Betrieb und Beratung',
     ],
-    ctaText: 'Fördercockpit ansehen',
+    ctaText: 'Zum SONAR Fördercockpit',
   },
   {
     id: 'managercockpit',
+    href: '/managercockpit',
     badge: 'Aufgaben, Zahlen & Team',
     title: 'SONAR Managercockpit',
     summary:
@@ -58,7 +63,7 @@ const HUB_TOOLS: HubToolCard[] = [
       'Einnahmen, Ausgaben & Projektstände auf einen Blick',
       'Direkte Abstimmung im Team ohne Tool-Chaos',
     ],
-    ctaText: 'Managercockpit ansehen',
+    ctaText: 'Zum SONAR Managercockpit',
   },
 ];
 
@@ -114,7 +119,38 @@ const TRUST_CASES: TrustCase[] = [
   },
 ];
 
+const STANDARDS_ITEMS = [
+  {
+    badge: 'EU-Datenschutz & DSGVO',
+    title: 'Datenschutzkonform nach strengem EU-Standard',
+    text: 'Klare Verarbeitung nach europäischem Datenschutzrecht – ohne Werbe-Tracker, ohne Datenverkauf und ohne verstecktes Nutzer-Profiling.',
+  },
+  {
+    badge: 'Mandantentrennung',
+    title: 'Geschützte Betriebs- & Geschäftsdaten',
+    text: 'Jeder Betrieb arbeitet in seinem klar abgetrennten Bereich; vertrauliche Stammdaten werden vor externen Prüfschritten automatisch geschützt.',
+  },
+  {
+    badge: 'Grün & papierlos arbeiten',
+    title: 'Ressourcenschonend ohne Papier- und Ordnerberge',
+    text: 'Digitale Fallakten, Online-Unterschrift sowie direkter E-Mail- und E-Fax-Versand sparen tausende Blatt Papier, Toner und physische Postwege.',
+  },
+  {
+    badge: 'Saubere Architektur',
+    title: 'Schlanke Abläufe statt aufgeblähter Systeme',
+    text: 'Kurze digitale Wege, schnelle Ladezeiten und gebündelte Werkzeuge sparen im Betriebsalltag spürbar Zeit, Energie und unnötige Fahrten.',
+  },
+];
+
 export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
+  const handleSubpageClick = (
+    e: MouseEvent<HTMLAnchorElement>,
+    target: PublicRoute
+  ) => {
+    e.preventDefault();
+    onNavigate(target);
+  };
+
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
@@ -123,11 +159,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
   };
 
   return (
-    <PublicLayout
-      activeRoute="home"
-      onNavigate={onNavigate}
-      ctaLabel="Zugang anfragen"
-    >
+    <PublicLayout activeRoute="home" onNavigate={onNavigate}>
       <div
         className="sh-container"
         style={{ paddingTop: '36px', paddingBottom: '64px', display: 'grid', gap: '40px' }}
@@ -165,13 +197,13 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
           </p>
 
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '28px' }}>
-            <button
-              type="button"
-              onClick={() => onNavigate('cockpit')}
+            <a
+              href="/cockpit"
+              onClick={(e) => handleSubpageClick(e, 'cockpit')}
               className="sh-btn-primary"
             >
               Zum SONAR Cockpit
-            </button>
+            </a>
 
             <button
               type="button"
@@ -179,6 +211,15 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
               className="sh-btn-secondary"
             >
               Alle drei Tools entdecken
+            </button>
+
+            <button
+              type="button"
+              onClick={() => scrollToSection('zugang-anfragen')}
+              className="sh-btn-outline"
+              style={{ height: '46px', padding: '0 20px', fontSize: '15px' }}
+            >
+              Zugang anfragen
             </button>
           </div>
 
@@ -201,18 +242,18 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
             </div>
             <div>
               <div style={{ fontSize: '20px', fontWeight: 800, color: SONAR_PALETTE.navy }}>
-                100+ echte Vorgänge
+                EU-datenschutzkonform
               </div>
               <div style={{ fontSize: '14px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
-                Bewährt bei Ämtern, Kassen, Verträgen & Förderprozessen
+                DSGVO-konforme Struktur, Mandantentrennung & null Werbe-Tracking
               </div>
             </div>
             <div>
               <div style={{ fontSize: '20px', fontWeight: 800, color: SONAR_PALETTE.navy }}>
-                Sofort startklar
+                Papierlos & sauber
               </div>
               <div style={{ fontSize: '14px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
-                Kein monatelanges IT-Projekt, klare Oberfläche ohne Fachchinesisch
+                Ressourcenschonend digital arbeiten ohne Akten- und Druckerschlacht
               </div>
             </div>
           </div>
@@ -288,7 +329,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
           </div>
         </section>
 
-        {/* 3. DIE DREI TOOLS IM ÜBERBLICK – JEDER BUTTON FÜHRT AUF DIE ERKLÄR-UNTERSEITE */}
+        {/* 3. DIE DREI TOOLS IM ÜBERBLICK – ALLE BUTTONS FÜHREN AUF DIE ERKLÄR-UNTERSEITEN */}
         <section id="bereiche">
           <div style={{ marginBottom: '20px', maxWidth: '780px' }}>
             <div
@@ -304,11 +345,11 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
               Drei Werkzeuge – ein Systemgedanke
             </div>
             <h2 style={{ fontSize: '28px', fontWeight: 800, marginBottom: '6px' }}>
-              Wählen Sie den Bereich, der Ihren Schreibtisch heute am stärksten entlastet
+              Welche Bereiche Sie im SONAR Hub erwarten
             </h2>
             <p style={{ fontSize: '15.5px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
-              Jedes System hat eine eigene Übersichtsseite, auf der Funktionen, Abläufe und Einstieg
-              im Klartext erklärt werden.
+              Ein Klick öffnet direkt die jeweilige Übersichtsseite mit allen Funktionen, Abläufen
+              und Einstiegsmöglichkeiten.
             </p>
           </div>
 
@@ -371,55 +412,106 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
                   </ul>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onNavigate(tool.id)}
+                <a
+                  href={tool.href}
+                  onClick={(e) => handleSubpageClick(e, tool.id)}
                   className="sh-btn-primary"
-                  style={{ width: '100%', height: '46px', whiteSpace: 'nowrap' }}
+                  style={{
+                    width: '100%',
+                    height: '46px',
+                    fontSize: '14.5px',
+                    whiteSpace: 'nowrap',
+                  }}
                 >
                   {tool.ctaText}
-                </button>
+                </a>
               </article>
             ))}
           </div>
         </section>
 
-        {/* 4. HINTERGRUND: WARUM VON UNTERNEHMERN GEBAUT */}
-        <section
-          className="sh-card"
-          style={{
-            backgroundColor: SONAR_PALETTE.skySoft,
-            borderColor: SONAR_PALETTE.skyBorder,
-            padding: '30px 28px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '20px',
-          }}
-        >
-          <div style={{ maxWidth: '720px' }}>
-            <h2 style={{ fontSize: '23px', fontWeight: 800, marginBottom: '8px' }}>
-              Warum wir unsere Werkzeuge selbst gebaut haben
+        {/* 4. EU-DATENSCHUTZ & UMWELTBEWUSST PAPIERLOS ARBEITEN */}
+        <section className="sh-card" style={{ padding: '34px 28px' }}>
+          <div style={{ maxWidth: '820px', marginBottom: '22px' }}>
+            <div
+              style={{
+                fontSize: '13px',
+                fontWeight: 800,
+                color: SONAR_PALETTE.ochre,
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                marginBottom: '6px',
+              }}
+            >
+              EU-Datenschutz & Umweltverantwortung
+            </div>
+            <h2 style={{ fontSize: '28px', fontWeight: 800, marginBottom: '8px' }}>
+              Rechtssicher nach EU-Maßstäben – und konsequent papierlos im Betrieb
             </h2>
-            <p style={{ fontSize: '15px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
-              Wer einen Betrieb führt, will abends nicht noch stundenlang Ordner wälzen, Fristen
-              suchen oder für jeden Standardbrief hunderte Euro ausgeben. Deshalb sind alle
-              SONAR-Systeme im echten Unternehmer-Alltag gewachsen: einfach bedienbar, klar in der
-              Sprache und sofort einsatzbereit.
+            <p style={{ fontSize: '15.5px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
+              Moderne Unternehmensführung bedeutet für uns beides: kompromissloser Schutz sensibler
+              Betriebsdaten und sauberes, ressourcenschonendes Arbeiten ohne Papierverschwendung.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => scrollToSection('zugang-anfragen')}
-            className="sh-btn-primary"
+          <div className="sh-grid-2" style={{ marginBottom: '22px' }}>
+            {STANDARDS_ITEMS.map((std) => (
+              <div
+                key={std.title}
+                style={{
+                  backgroundColor: SONAR_PALETTE.surface,
+                  border: `1px solid ${SONAR_PALETTE.line}`,
+                  borderRadius: '14px',
+                  padding: '20px 22px',
+                }}
+              >
+                <div className="sh-badge-sky" style={{ marginBottom: '10px' }}>
+                  {std.badge}
+                </div>
+                <h3 style={{ fontSize: '17px', fontWeight: 800, marginBottom: '6px' }}>
+                  {std.title}
+                </h3>
+                <p style={{ fontSize: '14.5px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
+                  {std.text}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div
+            style={{
+              backgroundColor: SONAR_PALETTE.skySoft,
+              border: `1px solid ${SONAR_PALETTE.skyBorder}`,
+              borderRadius: '12px',
+              padding: '20px 24px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '16px',
+            }}
           >
-            Unverbindlich Zugang anfragen
-          </button>
+            <p
+              style={{
+                fontSize: '15px',
+                fontWeight: 700,
+                color: SONAR_PALETTE.navy,
+                maxWidth: '680px',
+              }}
+            >
+              Bereit, Ihren Betrieb ohne Papierstapel und Fristendruck neu zu ordnen?
+            </p>
+            <button
+              type="button"
+              onClick={() => scrollToSection('zugang-anfragen')}
+              className="sh-btn-primary"
+            >
+              Zugang anfragen
+            </button>
+          </div>
         </section>
 
-        {/* 5. DIREKTE ZUGANGSANFRAGE (SUPABASE) */}
+        {/* 5. ANFRAGEFORMULAR (ZIEL FÜR ALLE "ZUGANG ANFRAGEN"-BUTTONS) */}
         <PublicAccessForm defaultArea="cockpit" onNavigate={onNavigate} />
       </div>
     </PublicLayout>
