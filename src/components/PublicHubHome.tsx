@@ -1,17 +1,14 @@
 // src/components/PublicHubHome.tsx
-// Öffentliche Dachmarken-Startseite (sonar-hub.de) im 3-Farben-Design: Empfang, Praxis-Trust & Einstieg in die 3 Werkzeuge
+// Öffentliche Dachmarken-Startseite (sonar-hub.de) im 3-Farben-Design: Empfang, Praxis-Trust & direkte Verlinkung auf die 3 Erklär-Unterseiten
 
 import PublicLayout, {
   PublicAccessForm,
   SONAR_PALETTE,
   type PublicRoute,
 } from './PublicLayout';
-import { buildSubdomainAppUrl } from '../utils/affiliate';
 
 interface PublicHubHomeProps {
-  // Kompatibel mit bisherigem 3-Wege-Router und erweitertem App-Router
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  onNavigate: (target: any, anchorId?: string) => void;
+  onNavigate: (target: PublicRoute, anchorId?: string) => void;
 }
 
 interface HubToolCard {
@@ -21,8 +18,6 @@ interface HubToolCard {
   summary: string;
   bullets: string[];
   ctaText: string;
-  appKey: 'cockpit' | 'foerder' | 'management';
-  subdomainLabel: string;
 }
 
 const HUB_TOOLS: HubToolCard[] = [
@@ -37,9 +32,7 @@ const HUB_TOOLS: HubToolCard[] = [
       'Schreiben vorbereiten & direkt mit Nachweis versenden',
       'Klare Monatspakete ab 250 € netto (0 € Einrichtung)',
     ],
-    ctaText: 'Cockpit ansehen',
-    appKey: 'cockpit',
-    subdomainLabel: 'cockpit.sonar-hub.de',
+    ctaText: 'SONAR Cockpit ansehen',
   },
   {
     id: 'foerdercockpit',
@@ -53,8 +46,6 @@ const HUB_TOOLS: HubToolCard[] = [
       'Saubere Zusammenarbeit zwischen Betrieb und Beratung',
     ],
     ctaText: 'Fördercockpit ansehen',
-    appKey: 'foerder',
-    subdomainLabel: 'foerder.sonar-hub.de',
   },
   {
     id: 'managercockpit',
@@ -68,8 +59,6 @@ const HUB_TOOLS: HubToolCard[] = [
       'Direkte Abstimmung im Team ohne Tool-Chaos',
     ],
     ctaText: 'Managercockpit ansehen',
-    appKey: 'management',
-    subdomainLabel: 'management.sonar-hub.de',
   },
 ];
 
@@ -126,10 +115,6 @@ const TRUST_CASES: TrustCase[] = [
 ];
 
 export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
-  const handleNavigate = (target: PublicRoute, anchorId?: string) => {
-    onNavigate(target, anchorId);
-  };
-
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
@@ -140,9 +125,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
   return (
     <PublicLayout
       activeRoute="home"
-      onNavigate={handleNavigate}
-      loginApp="cockpit"
-      loginLabel="Cockpit-Login"
+      onNavigate={onNavigate}
       ctaLabel="Zugang anfragen"
     >
       <div
@@ -184,7 +167,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '28px' }}>
             <button
               type="button"
-              onClick={() => handleNavigate('cockpit')}
+              onClick={() => onNavigate('cockpit')}
               className="sh-btn-primary"
             >
               Zum SONAR Cockpit
@@ -199,7 +182,6 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
             </button>
           </div>
 
-          {/* Kompakte Kennzahlen-Leiste */}
           <div
             style={{
               borderTop: `1px solid ${SONAR_PALETTE.line}`,
@@ -306,7 +288,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
           </div>
         </section>
 
-        {/* 3. DIE DREI TOOLS IM ÜBERBLICK (GLEICHE KARTEN- & BUTTON-HÖHEN) */}
+        {/* 3. DIE DREI TOOLS IM ÜBERBLICK – JEDER BUTTON FÜHRT AUF DIE ERKLÄR-UNTERSEITE */}
         <section id="bereiche">
           <div style={{ marginBottom: '20px', maxWidth: '780px' }}>
             <div
@@ -325,8 +307,8 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
               Wählen Sie den Bereich, der Ihren Schreibtisch heute am stärksten entlastet
             </h2>
             <p style={{ fontSize: '15.5px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
-              Jedes System hat eine eigene Übersichtsseite mit allen Details sowie einen direkten
-              Login für freigeschaltete Betriebe.
+              Jedes System hat eine eigene Übersichtsseite, auf der Funktionen, Abläufe und Einstieg
+              im Klartext erklärt werden.
             </p>
           </div>
 
@@ -340,7 +322,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  minHeight: '420px',
+                  minHeight: '370px',
                 }}
               >
                 <div>
@@ -389,31 +371,14 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
                   </ul>
                 </div>
 
-                <div style={{ display: 'grid', gap: '10px' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleNavigate(tool.id)}
-                    className="sh-btn-primary"
-                    style={{ width: '100%', height: '46px', whiteSpace: 'nowrap' }}
-                  >
-                    {tool.ctaText}
-                  </button>
-
-                  <a
-                    href={buildSubdomainAppUrl(tool.appKey, 'login')}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="sh-btn-secondary"
-                    style={{
-                      width: '100%',
-                      height: '44px',
-                      fontSize: '13.5px',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    Direkt-Login ({tool.subdomainLabel})
-                  </a>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(tool.id)}
+                  className="sh-btn-primary"
+                  style={{ width: '100%', height: '46px', whiteSpace: 'nowrap' }}
+                >
+                  {tool.ctaText}
+                </button>
               </article>
             ))}
           </div>
@@ -455,7 +420,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
         </section>
 
         {/* 5. DIREKTE ZUGANGSANFRAGE (SUPABASE) */}
-        <PublicAccessForm defaultArea="cockpit" onNavigate={handleNavigate} />
+        <PublicAccessForm defaultArea="cockpit" onNavigate={onNavigate} />
       </div>
     </PublicLayout>
   );
