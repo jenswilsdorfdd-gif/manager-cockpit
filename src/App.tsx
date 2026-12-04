@@ -1,3 +1,6 @@
+// src/App.tsx
+// Haupt-Router für sonar-hub.de (Startseite, Produkt-Landingpages, Rechts-Unterseiten) & das geschützte interne Manager-Cockpit
+
 import { useState, useEffect } from 'react';
 import { supabase } from './supabase';
 import type { Session } from '@supabase/supabase-js';
@@ -5,9 +8,35 @@ import InternalChat from './components/InternalChat';
 import Login from './components/Login';
 import PublicHubHome from './components/PublicHubHome';
 import PublicCockpitPage from './components/PublicCockpitPage';
+import PublicFoerderPage from './components/PublicFoerderPage';
+import PublicManagerPage from './components/PublicManagerPage';
+import PublicLegalPage from './components/PublicLegalPage';
+import type { PublicRoute } from './components/PublicLayout';
 import { captureAffiliateRefFromUrl } from './utils/affiliate';
 
-export type RouteMode = 'home' | 'cockpit' | 'management';
+export type RouteMode = PublicRoute;
+
+const ROUTE_PATHS: Record<RouteMode, string> = {
+  home: '/',
+  cockpit: '/cockpit',
+  foerdercockpit: '/foerdercockpit',
+  managercockpit: '/managercockpit',
+  impressum: '/impressum',
+  datenschutz: '/datenschutz',
+  rechtliches: '/rechtliches',
+  management: '/management',
+};
+
+const ROUTE_TITLES: Record<RouteMode, string> = {
+  home: 'SONAR Hub – Praxis-Werkzeuge für Unternehmer & Betriebe',
+  cockpit: 'SONAR Cockpit – Akten, Fristen & Versand ab 250 € / Monat',
+  foerdercockpit: 'SONAR Fördercockpit – Zuschüsse & Nachweise ohne Papierkrieg',
+  managercockpit: 'SONAR Managercockpit – Aufgaben, Zahlen & Team im Überblick',
+  impressum: 'Impressum – SONAR Hub',
+  datenschutz: 'Datenschutzhinweise – SONAR Hub',
+  rechtliches: 'Rechtliche Hinweise & RDG/StBerG – SONAR Hub',
+  management: 'SONAR Manager Cockpit – Internes HQ',
+};
 
 function detectCurrentRoute(): RouteMode {
   if (typeof window === 'undefined') return 'home';
@@ -19,16 +48,31 @@ function detectCurrentRoute(): RouteMode {
     return 'management';
   }
 
-  // Produkt- & Technik-Deep-Dive-Unterseite für das SONAR Cockpit
-  if (path === '/cockpit' || path === '/cockpit.html') {
+  // Produkt-Landingpage: SONAR Cockpit
+  if (path === '/cockpit' || path === '/cockpit.html' || path === '/sonar-cockpit') {
     return 'cockpit';
   }
+
+  // Produkt-Landingpage: SONAR Fördercockpit
+  if (path === '/foerdercockpit' || path === '/foerder-cockpit' || path === '/foerder') {
+    return 'foerdercockpit';
+  }
+
+  // Produkt-Landingpage: SONAR Managercockpit
+  if (path === '/managercockpit' || path === '/manager-cockpit') {
+    return 'managercockpit';
+  }
+
+  // Eigenständige Rechts-Unterseiten
+  if (path === '/impressum') return 'impressum';
+  if (path === '/datenschutz') return 'datenschutz';
+  if (path === '/rechtliches' || path === '/agb' || path === '/haftung') return 'rechtliches';
 
   // Standard: Öffentliche Dachmarken-Startseite (sonar-hub.de)
   return 'home';
 }
 
-// --- ANIMATIONEN & STYLES (MANAGER COCKPIT) ---
+// --- ANIMATIONEN & STYLES (INTERNES MANAGER COCKPIT) ---
 const styleSheet = `
   .fade-in {
     animation: fadeIn 0.3s ease-out forwards;
@@ -72,7 +116,6 @@ const FinanceLedger = () => (
   </div>
 );
 
-// --- HAUPT-LAYOUT & 3-WEGE-ROUTING ---
 export default function App() {
   const [route, setRoute] = useState<RouteMode>(() => detectCurrentRoute());
   const [session, setSession] = useState<Session | null>(null);
@@ -90,11 +133,18 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Sauberer SPA-Seitenwechsel ohne Neuladen
+  // Dynamischer Dokument-Titel passend zur aktiven Unterseite
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.title = ROUTE_TITLES[route] || ROUTE_TITLES.home;
+    }
+  }, [route]);
+
+  // Sauberer SPA-Seitenwechsel ohne Neuladen unter Beibehaltung aktiver Query-Parameter
   const navigateTo = (target: RouteMode, anchorId?: string) => {
     if (typeof window !== 'undefined') {
       const currentSearch = window.location.search || '';
-      const nextPath = target === 'home' ? '/' : target === 'cockpit' ? '/cockpit' : '/management';
+      const nextPath = ROUTE_PATHS[target] || '/';
       const nextUrl = `${nextPath}${currentSearch}${anchorId ? `#${anchorId}` : ''}`;
       window.history.pushState({}, '', nextUrl);
       setRoute(target);
@@ -133,17 +183,28 @@ export default function App() {
     await supabase.auth.signOut();
   };
 
-  // --- ÖFFENTLICHE ROUTE 1: DACHMARKEN-STARTSEITE (sonar-hub.de) ---
+  // --- ÖFFENTLICHE ROUTEN UNTER SONAR-HUB.DE ---
   if (route === 'home') {
     return <PublicHubHome onNavigate={navigateTo} />;
   }
 
-  // --- ÖFFENTLICHE ROUTE 2: TECHNIK- & PRODUKT-DEEP-DIVE (/cockpit) ---
   if (route === 'cockpit') {
     return <PublicCockpitPage onNavigate={navigateTo} />;
   }
 
-  // --- GESCHÜTZTE ROUTE 3: INTERNES SONAR MANAGER COCKPIT (/management & management.sonar-hub.de) ---
+  if (route === 'foerdercockpit') {
+    return <PublicFoerderPage onNavigate={navigateTo} />;
+  }
+
+  if (route === 'managercockpit') {
+    return <PublicManagerPage onNavigate={navigateTo} />;
+  }
+
+  if (route === 'impressum' || route === 'datenschutz' || route === 'rechtliches') {
+    return <PublicLegalPage activePage={route} onNavigate={navigateTo} />;
+  }
+
+  // --- GESCHÜTZTE ROUTE: INTERNES SONAR MANAGER COCKPIT (/management & management.sonar-hub.de) ---
   if (!session) {
     return (
       <div style={{ minHeight: '100vh', backgroundColor: '#0b0f19', color: '#f9fafb', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
@@ -181,7 +242,7 @@ export default function App() {
       {/* StyleSheet injizieren */}
       <style>{styleSheet}</style>
 
-      {/* Header mit neuem SONAR Logo */}
+      {/* Header mit SONAR Logo */}
       <header style={{ marginBottom: '3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: '800px', margin: '0 auto 3rem auto', flexWrap: 'wrap', gap: '1rem' }}>
         
         {/* LOGO BEREICH */}
@@ -275,7 +336,7 @@ export default function App() {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 'bold', color: '#ffffff' }}>📋 Aufgaben</h2>
+              <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 'bold', color: '#ffffff' }}>📋 Aufgaben</h2>
             </div>
             <div style={{ fontSize: '0.95rem', backgroundColor: 'rgba(0,0,0,0.2)', padding: '1.25rem', borderRadius: '12px', color: '#ffffff' }}>
               <div style={{ marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between' }}>
@@ -301,7 +362,7 @@ export default function App() {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 'bold', color: '#ffffff' }}>💰 Finanzen</h2>
+              <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 'bold', color: '#ffffff' }}>💰 Finanzen</h2>
             </div>
             <div style={{ fontSize: '0.95rem', backgroundColor: 'rgba(0,0,0,0.2)', padding: '1.25rem', borderRadius: '12px', color: '#ffffff' }}>
               <div style={{ marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between' }}>
@@ -327,7 +388,7 @@ export default function App() {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 'bold', color: '#ffffff' }}>💬 Interner Chat</h2>
+              <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 'bold', color: '#ffffff' }}>💬 Interner Chat</h2>
             </div>
             <div style={{ fontSize: '0.95rem', backgroundColor: 'rgba(0,0,0,0.2)', padding: '1.25rem', borderRadius: '12px', color: '#ffffff' }}>
               <div style={{ marginBottom: '0.5rem', display: 'flex', justifyContent: 'space-between' }}>
