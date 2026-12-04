@@ -1,7 +1,7 @@
 // src/App.tsx
-// Haupt-Router für sonar-hub.de (Startseite, 3 Produkt-Unterseiten, 3 Rechts-Unterseiten) & das geschützte interne Manager-Cockpit
+// Haupt-Router für sonar-hub.de (Startseite, 3 Produkt-Unterseiten, 4 Rechts- & Barrierefreiheits-Unterseiten) & das geschützte interne Manager-Cockpit
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type KeyboardEvent } from 'react';
 import { supabase } from './supabase';
 import type { Session } from '@supabase/supabase-js';
 import InternalChat from './components/InternalChat';
@@ -14,7 +14,7 @@ import PublicLegalPage from './components/PublicLegalPage';
 import type { PublicRoute } from './components/PublicLayout';
 import { captureAffiliateRefFromUrl } from './utils/affiliate';
 
-export type RouteMode = PublicRoute;
+export type RouteMode = PublicRoute | 'barrierefreiheit';
 
 const ROUTE_PATHS: Record<RouteMode, string> = {
   home: '/',
@@ -24,6 +24,7 @@ const ROUTE_PATHS: Record<RouteMode, string> = {
   impressum: '/impressum',
   datenschutz: '/datenschutz',
   rechtliches: '/rechtliches',
+  barrierefreiheit: '/barrierefreiheit',
   management: '/management',
 };
 
@@ -35,6 +36,7 @@ const ROUTE_TITLES: Record<RouteMode, string> = {
   impressum: 'Impressum – SONAR Hub',
   datenschutz: 'Datenschutzhinweise – SONAR Hub',
   rechtliches: 'Rechtliche Hinweise & RDG/StBerG – SONAR Hub',
+  barrierefreiheit: 'Erklärung zur Barrierefreiheit (BFSG / WCAG 2.1 AA) – SONAR Hub',
   management: 'SONAR Manager Cockpit – Internes HQ',
 };
 
@@ -61,15 +63,34 @@ function detectCurrentRoute(): RouteMode {
     return 'managercockpit';
   }
 
-  // Eigenständige Rechts-Unterseiten
+  // Eigenständige Rechts- & Barrierefreiheits-Unterseiten
   if (path === '/impressum') return 'impressum';
   if (path === '/datenschutz') return 'datenschutz';
   if (path === '/rechtliches' || path === '/agb' || path === '/haftung') return 'rechtliches';
+  if (
+    path === '/barrierefreiheit' ||
+    path === '/barrierefreiheitserklaerung' ||
+    path === '/accessibility'
+  ) {
+    return 'barrierefreiheit';
+  }
 
   return 'home';
 }
 
-// --- ANIMATIONEN & STYLES (INTERNES MANAGER COCKPIT) ---
+function shouldReduceMotion(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.localStorage.getItem('sonar_a11y_reduce_motion') === '1') return true;
+  } catch (_e) {
+    // Ignorieren im Privatmodus
+  }
+  return Boolean(
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+// --- ANIMATIONEN & STYLES (INTERNES MANAGER COCKPIT + WCAG FOKUS-RINGE) ---
 const styleSheet = `
   .fade-in {
     animation: fadeIn 0.3s ease-out forwards;
@@ -85,6 +106,12 @@ const styleSheet = `
     transform: translateY(-3px);
     box-shadow: 0 15px 20px -5px rgba(0, 0, 0, 0.4) !important;
   }
+  .hover-scale:focus-visible,
+  .back-btn:focus-visible,
+  .logout-btn:focus-visible {
+    outline: 3px solid #00E5FF !important;
+    outline-offset: 3px !important;
+  }
   .back-btn, .logout-btn {
     transition: all 0.2s ease;
   }
@@ -95,6 +122,11 @@ const styleSheet = `
   .logout-btn:hover {
     background-color: rgba(244, 63, 94, 0.1) !important;
     color: #f43f5e !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fade-in { animation: none !important; }
+    .hover-scale, .back-btn, .logout-btn { transition: none !important; }
+    .hover-scale:hover, .back-btn:hover { transform: none !important; }
   }
 `;
 
@@ -120,6 +152,9 @@ export default function App() {
 
   useEffect(() => {
     captureAffiliateRefFromUrl();
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = 'de';
+    }
 
     const handlePopState = () => {
       setRoute(detectCurrentRoute());
@@ -143,17 +178,23 @@ export default function App() {
       window.history.pushState({}, '', nextUrl);
       setRoute(target);
 
+      const scrollBehavior: ScrollBehavior = shouldReduceMotion() ? 'auto' : 'smooth';
+
       if (anchorId) {
         setTimeout(() => {
           const el = document.getElementById(anchorId);
           if (el) {
-            el.scrollIntoView({ behavior: 'smooth' });
+            el.scrollIntoView({ behavior: scrollBehavior });
+            if (!el.hasAttribute('tabindex')) {
+              el.setAttribute('tabindex', '-1');
+            }
+            el.focus({ preventScroll: true });
           } else {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: scrollBehavior });
           }
         }, 60);
       } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: scrollBehavior });
       }
     }
   };
@@ -176,25 +217,45 @@ export default function App() {
     await supabase.auth.signOut();
   };
 
+  const handleCardKeyDown = (
+    e: KeyboardEvent<HTMLDivElement>,
+    view: 'tasks' | 'finance' | 'chat'
+  ) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setActiveView(view);
+    }
+  };
+
   // --- ÖFFENTLICHE UNTERSEITEN UNTER SONAR-HUB.DE ---
   if (route === 'home') {
-    return <PublicHubHome onNavigate={navigateTo} />;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return <PublicHubHome onNavigate={navigateTo as any} />;
   }
 
   if (route === 'cockpit') {
-    return <PublicCockpitPage onNavigate={navigateTo} />;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return <PublicCockpitPage onNavigate={navigateTo as any} />;
   }
 
   if (route === 'foerdercockpit') {
-    return <PublicFoerderPage onNavigate={navigateTo} />;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return <PublicFoerderPage onNavigate={navigateTo as any} />;
   }
 
   if (route === 'managercockpit') {
-    return <PublicManagerPage onNavigate={navigateTo} />;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return <PublicManagerPage onNavigate={navigateTo as any} />;
   }
 
-  if (route === 'impressum' || route === 'datenschutz' || route === 'rechtliches') {
-    return <PublicLegalPage activePage={route} onNavigate={navigateTo} />;
+  if (
+    route === 'impressum' ||
+    route === 'datenschutz' ||
+    route === 'rechtliches' ||
+    route === 'barrierefreiheit'
+  ) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return <PublicLegalPage activePage={route as any} onNavigate={navigateTo as any} />;
   }
 
   // --- GESCHÜTZTE ROUTE: INTERNES SONAR MANAGER COCKPIT (/management & management.sonar-hub.de) ---
@@ -205,6 +266,7 @@ export default function App() {
         <div style={{ maxWidth: '800px', margin: '0 auto', padding: '1.25rem 1.5rem 0 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <button
             type="button"
+            className="back-btn"
             onClick={() => navigateTo('home')}
             style={{
               background: 'transparent',
@@ -234,7 +296,7 @@ export default function App() {
 
       <header style={{ marginBottom: '3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: '800px', margin: '0 auto 3rem auto', flexWrap: 'wrap', gap: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <span style={{ color: '#ec4899', fontSize: '2rem', fontWeight: '600', letterSpacing: '1px' }}>
+          <span aria-hidden="true" style={{ color: '#ec4899', fontSize: '2rem', fontWeight: '600', letterSpacing: '1px' }}>
             ((o))
           </span>
           <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: '300', color: '#ffffff', letterSpacing: '0.05em' }}>
@@ -262,16 +324,17 @@ export default function App() {
           </button>
 
           {activeView !== 'dashboard' && (
-            <button 
+            <button
+              type="button"
               className="fade-in back-btn"
               onClick={() => setActiveView('dashboard')}
-              style={{ 
-                padding: '0.75rem 1.5rem', 
-                backgroundColor: '#1f2937', 
-                color: 'white', 
-                border: 'none', 
-                borderRadius: '8px', 
-                cursor: 'pointer', 
+              style={{
+                padding: '0.75rem 1.5rem',
+                backgroundColor: '#1f2937',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
                 fontWeight: '600',
                 boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.2)'
               }}
@@ -279,17 +342,18 @@ export default function App() {
               ← Zurück zum Dashboard
             </button>
           )}
-          
-          <button 
+
+          <button
+            type="button"
             className="logout-btn"
             onClick={handleLogout}
-            style={{ 
-              padding: '0.75rem 1rem', 
-              backgroundColor: 'transparent', 
-              color: '#9ca3af', 
-              border: '1px solid rgba(255, 255, 255, 0.1)', 
-              borderRadius: '8px', 
-              cursor: 'pointer', 
+            style={{
+              padding: '0.75rem 1rem',
+              backgroundColor: 'transparent',
+              color: '#9ca3af',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              borderRadius: '8px',
+              cursor: 'pointer',
               fontWeight: '600',
             }}
           >
@@ -297,22 +361,31 @@ export default function App() {
           </button>
         </div>
       </header>
-      
+
       {activeView === 'dashboard' && (
-        <main className="fade-in" style={{ 
-          display: 'flex', 
-          flexDirection: 'column',
-          gap: '2rem',
-          maxWidth: '800px',
-          margin: '0 auto'
-        }}>
-          <div 
+        <main
+          id="hauptinhalt"
+          tabIndex={-1}
+          className="fade-in"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '2rem',
+            maxWidth: '800px',
+            margin: '0 auto'
+          }}
+        >
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Aufgaben öffnen – 25 gesamt, 10 verfristet"
             className="hover-scale"
             onClick={() => setActiveView('tasks')}
-            style={{ 
-              background: 'linear-gradient(135deg, #f43f5e 0%, #fb923c 100%)', 
-              borderRadius: '16px', 
-              padding: '2rem', 
+            onKeyDown={(e) => handleCardKeyDown(e, 'tasks')}
+            style={{
+              background: 'linear-gradient(135deg, #f43f5e 0%, #fb923c 100%)',
+              borderRadius: '16px',
+              padding: '2rem',
               cursor: 'pointer',
               border: 'none',
               boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.3)'
@@ -331,13 +404,17 @@ export default function App() {
             </div>
           </div>
 
-          <div 
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Finanzen öffnen – Gesamtumsatz 125.000 Euro, Fördermittel 45.000 Euro"
             className="hover-scale"
             onClick={() => setActiveView('finance')}
-            style={{ 
-              background: 'linear-gradient(135deg, #4f46e5 0%, #d946ef 100%)', 
-              borderRadius: '16px', 
-              padding: '2rem', 
+            onKeyDown={(e) => handleCardKeyDown(e, 'finance')}
+            style={{
+              background: 'linear-gradient(135deg, #4f46e5 0%, #d946ef 100%)',
+              borderRadius: '16px',
+              padding: '2rem',
               cursor: 'pointer',
               border: 'none',
               boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.3)'
@@ -356,13 +433,17 @@ export default function App() {
             </div>
           </div>
 
-          <div 
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Interner Chat öffnen – 100 Nachrichten gesamt, 2 neu und ungelesen"
             className="hover-scale"
             onClick={() => setActiveView('chat')}
-            style={{ 
-              background: 'linear-gradient(135deg, #a855f7 0%, #ec4899 100%)', 
-              borderRadius: '16px', 
-              padding: '2rem', 
+            onKeyDown={(e) => handleCardKeyDown(e, 'chat')}
+            style={{
+              background: 'linear-gradient(135deg, #a855f7 0%, #ec4899 100%)',
+              borderRadius: '16px',
+              padding: '2rem',
               cursor: 'pointer',
               border: 'none',
               boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.3)'
@@ -376,7 +457,7 @@ export default function App() {
                 <span>Nachrichten gesamt:</span> <strong>100</strong>
               </div>
               <div style={{ color: '#fce7f3', display: 'flex', justifyContent: 'space-between' }}>
-                <span>Neu & ungelesen:</span> <strong>2</strong>
+                <span>Neu &amp; ungelesen:</span> <strong>2</strong>
               </div>
             </div>
           </div>
