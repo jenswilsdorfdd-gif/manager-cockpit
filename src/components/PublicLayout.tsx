@@ -1,5 +1,5 @@
 // src/components/PublicLayout.tsx
-// Einheitliches 3-Farben-Designsystem, Header & Footer (Unterseiten-Navigation oben, Subdomain-Logins nur unten neben Copyright)
+// Zentrales Layout: Unterseiten-Navigation oben & im oberen Footer, Anfrage-Sprung auf #zugang-anfragen, Logins nur ganz unten neben Copyright
 
 import {
     useState,
@@ -301,7 +301,6 @@ import {
     }
   `;
   
-  // Freistehendes hellblaues SONAR-Signal-Logo ohne dunklen Kasten dahinter
   export function SonarSignalLogo({ size = 28 }: { size?: number }) {
     return (
       <svg
@@ -327,7 +326,8 @@ import {
   
   interface PublicAccessFormProps {
     defaultArea?: InquiryArea;
-    onNavigate: (target: PublicRoute, anchorId?: string) => void;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    onNavigate: (target: any, anchorId?: string) => void;
     title?: string;
     subtitle?: string;
   }
@@ -629,7 +629,8 @@ import {
   
   interface PublicLayoutProps {
     activeRoute: PublicRoute;
-    onNavigate: (target: PublicRoute, anchorId?: string) => void;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    onNavigate: (target: any, anchorId?: string) => void;
     loginApp?: 'cockpit' | 'foerder' | 'management';
     loginLabel?: string;
     ctaLabel?: string;
@@ -639,7 +640,6 @@ import {
   export default function PublicLayout({
     activeRoute,
     onNavigate,
-    ctaLabel = 'Zugang anfragen',
     children,
   }: PublicLayoutProps) {
     const handleLinkClick = (
@@ -650,7 +650,7 @@ import {
       onNavigate(target);
     };
   
-    const handleHeaderCta = () => {
+    const scrollToInquiryForm = () => {
       const formEl = document.getElementById('zugang-anfragen');
       if (formEl) {
         formEl.scrollIntoView({ behavior: 'smooth' });
@@ -663,7 +663,7 @@ import {
       <div className="sh-root">
         <style>{PUBLIC_THEME_CSS}</style>
   
-        {/* HEADER: ALLE PRODUKT-LINKS FÜHREN AUF DIE ERKLÄR-UNTERSEITEN */}
+        {/* HEADER: NUR UNTERSEITEN + ZUGANG ANFRAGEN */}
         <header className="sh-header">
           <div className="sh-container sh-header-inner">
             <a
@@ -708,11 +708,11 @@ import {
   
             <button
               type="button"
-              onClick={handleHeaderCta}
+              onClick={scrollToInquiryForm}
               className="sh-btn-primary"
               style={{ height: '42px', padding: '0 18px', fontSize: '14px' }}
             >
-              {ctaLabel}
+              Zugang anfragen
             </button>
           </div>
         </header>
@@ -721,7 +721,7 @@ import {
   
         <footer className="sh-footer">
           <div className="sh-container" style={{ display: 'grid', gap: '18px' }}>
-            {/* ZEILE 1: MARKENNAME, ERKLÄR-UNTERSEITEN & RECHTS-UNTERSEITEN */}
+            {/* FOOTER ZEILE 1: MARKE + IM VERTRIEB DER | UNTERSEITEN | RECHTLICHE UNTERSEITEN */}
             <div
               style={{
                 display: 'flex',
@@ -735,7 +735,8 @@ import {
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '9px',
+                  gap: '8px',
+                  flexWrap: 'wrap',
                   fontWeight: 800,
                   fontSize: '15px',
                 }}
@@ -749,7 +750,7 @@ import {
                     color: SONAR_PALETTE.navyMid,
                   }}
                 >
-                  • {LEGAL_OPERATOR.company}
+                  • im Vertrieb der {LEGAL_OPERATOR.company}
                 </span>
               </div>
   
@@ -802,7 +803,7 @@ import {
               </div>
             </div>
   
-            {/* LETZTE ZEILE NEBEN COPYRIGHT: AUSSCHLIESSLICH HIER LIEGEN DIE 3 SUBDOMAIN-LOGINS */}
+            {/* LETZTE FOOTER-ZEILE NEBEN COPYRIGHT: EXPLIZITE LOGINS ZU DEN DREI SUBDOMAINS */}
             <div
               style={{
                 borderTop: `1px solid ${SONAR_PALETTE.line}`,
@@ -821,15 +822,15 @@ import {
                 © 2026 {LEGAL_OPERATOR.brandName} • Alle Schutz- und Urheberrechte vorbehalten.
               </span>
   
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-                <span>Direkt-Logins:</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 800, color: SONAR_PALETTE.navy }}>Login:</span>
                 <a
                   href={buildSubdomainAppUrl('cockpit', 'login')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="sh-login-link"
                 >
-                  cockpit.sonar-hub.de ↗
+                  cockpit.sonar-hub.de
                 </a>
                 <a
                   href={buildSubdomainAppUrl('foerder')}
@@ -837,7 +838,7 @@ import {
                   rel="noopener noreferrer"
                   className="sh-login-link"
                 >
-                  foerder.sonar-hub.de ↗
+                  foerder.sonar-hub.de
                 </a>
                 <a
                   href={buildSubdomainAppUrl('management')}
@@ -845,7 +846,7 @@ import {
                   rel="noopener noreferrer"
                   className="sh-login-link"
                 >
-                  management.sonar-hub.de ↗
+                  management.sonar-hub.de
                 </a>
               </div>
             </div>
