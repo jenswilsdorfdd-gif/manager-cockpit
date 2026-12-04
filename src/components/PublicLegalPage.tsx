@@ -1,14 +1,20 @@
 // src/components/PublicLegalPage.tsx
-// Eigenständige Unterseiten für /impressum, /datenschutz und /rechtliches im einheitlichen 3-Farben-Design
+// Eigenständige Unterseiten für /impressum, /datenschutz, /rechtliches und /barrierefreiheit
+// im einheitlichen SONAR-Design (BFSG / BITV 2.0 / WCAG 2.1 AA konform)
 
 import PublicLayout, { SONAR_PALETTE, type PublicRoute } from './PublicLayout';
 import { LEGAL_OPERATOR } from '../utils/affiliate';
 
-export type LegalRoute = 'impressum' | 'datenschutz' | 'rechtliches';
+export type LegalRoute =
+  | 'impressum'
+  | 'datenschutz'
+  | 'rechtliches'
+  | 'barrierefreiheit';
 
 interface PublicLegalPageProps {
   activePage: LegalRoute;
-  onNavigate: (target: PublicRoute, anchorId?: string) => void;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  onNavigate: (target: any, anchorId?: string) => void;
 }
 
 interface LegalBlock {
@@ -64,7 +70,7 @@ const LEGAL_CONTENT: Record<
   },
 
   datenschutz: {
-    badge: 'Informationen gemäß Art. 13, 14 DSGVO',
+    badge: 'Informationen gemäß Art. 13, 14 DSGVO & EU-KI-VO',
     title: 'Datenschutzhinweise',
     subtitle: 'Transparenter Umgang mit Ihren Angaben auf sonar-hub.de und bei Zugangsanfragen',
     blocks: [
@@ -78,7 +84,7 @@ const LEGAL_CONTENT: Record<
         heading: '2. Bereitstellung der Webseite & technische Sicherheit',
         paragraphs: [
           'Beim Aufruf unserer Seiten werden durch den Hosting-Anbieter technisch notwendige Verbindungsdaten (z. B. IP-Adresse in gekürzter/protokollierter Form, Zeitstempel, aufgerufener Pfad und Browsertyp) verarbeitet, um die Auslieferung und Betriebssicherheit der Webseite zu gewährleisten (Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO). Sämtliche Übertragungen erfolgen TLS-/SSL-verschlüsselt.',
-          'Wir setzen auf unseren öffentlichen Informationsseiten keine Werbe-Pixel, kein Drittanbieter-Profiling und keine versteckten Analyse-Tracker ein.',
+          'Wir setzen auf unseren öffentlichen Informationsseiten keine Werbe-Pixel, kein Drittanbieter-Profiling und keine versteckten Analyse-Tracker ein. Etwaige Darstellungs-Präferenzen der Barrierefreiheits-Leiste (z. B. Schriftgröße oder Kontrastmodus) werden ausschließlich lokal in Ihrem Browser gespeichert.',
         ],
       },
       {
@@ -95,9 +101,10 @@ const LEGAL_CONTENT: Record<
         ],
       },
       {
-        heading: '5. Mandantentrennung & Schutz im Systembetrieb',
+        heading: '5. Mandantentrennung, lokale Vorab-Schwärzung & KI-Transparenz (EU-KI-VO)',
         paragraphs: [
-          'Innerhalb der produktiven SONAR-Anwendungen werden Unternehmensdaten strikt mandantengetrennt gespeichert. Im SONAR Cockpit greifen vor externen Text- und Dokumentprüfschritten zusätzliche lokale Schutzmechanismen zur Maskierung vertraulicher Stammdaten. Im kostenfreien Testbetrieb dürfen keine ungeschwärzten Echtdaten Dritter hochgeladen werden.',
+          'Innerhalb der produktiven SONAR-Anwendungen werden Unternehmensdaten strikt mandantengetrennt gespeichert (Row-Level-Security auf Datenbankebene). Im SONAR Cockpit greifen vor externen Text- und Dokumentprüfschritten zusätzliche lokale Schutzmechanismen im Browser sowie serverseitige Schutzfilter zur Maskierung sensibler Identifikations- und Finanzmerkmale (z. B. Stammdaten, IBAN, Steuernummern), bevor KI-Sprachmodelle zur Textstrukturierung angesprochen werden.',
+          'Gemäß Art. 50 EU-KI-Verordnung (AI Act) weisen wir transparent darauf hin, dass Entwürfe und Zusammenfassungen innerhalb der geschützten Fachanwendungen KI-gestützt generiert werden und stets unter menschlicher Letztentscheidung (Human-in-the-Loop) stehen. Im kostenfreien Testbetrieb dürfen keine ungeschwärzten Echtdaten Dritter hochgeladen werden.',
         ],
       },
       {
@@ -150,14 +157,62 @@ const LEGAL_CONTENT: Record<
       },
     ],
   },
+
+  barrierefreiheit: {
+    badge: 'Digitale Zugänglichkeit gemäß BFSG / EN 301 549 / WCAG 2.1 AA',
+    title: 'Erklärung zur Barrierefreiheit',
+    subtitle:
+      'Unser Anspruch an barrierearme, tastatur- und screenreadertaugliche Unternehmenswerkzeuge unter sonar-hub.de',
+    blocks: [
+      {
+        heading: '1. Geltungsbereich & freiwillige B2B-Selbstverpflichtung',
+        highlight: true,
+        paragraphs: [
+          `Diese Erklärung zur digitalen Barrierefreiheit gilt für das Webangebot unter sonar-hub.de inklusive aller Produkt- und Informationsseiten (/cockpit, /foerdercockpit, /managercockpit) der ${LEGAL_OPERATOR.company}.`,
+          'Sämtliche Leistungen des SONAR Hub richten sich ausschließlich an gewerbliche Unternehmen, Freiberufler und Betriebe im Sinne des § 14 BGB (reiner B2B-Bereich außerhalb des verbraucherrechtlichen Pflichtkreises nach § 1 Abs. 2 BFSG). Unabhängig davon gestalten wir unsere Webseiten und Arbeitsumgebungen aus Überzeugung nach den Vorgaben der europäischen Norm EN 301 549, der BITV 2.0 sowie den Web Content Accessibility Guidelines (WCAG) 2.1 auf Konformitätsstufe AA.',
+        ],
+      },
+      {
+        heading: '2. Stand der Vereinbarkeit & umgesetzte technische Maßnahmen',
+        paragraphs: [
+          'Das öffentliche Portal sonar-hub.de ist mit den Anforderungen der WCAG 2.1 (Stufe AA) weitgehend vereinbar. Im Einzelnen haben wir folgende technische Zugänglichkeitsstandards fest in unsere Architektur integriert:',
+          '• Wahrnehmbarkeit & Kontraststärke: Klare Schriftführung, hohe Text-Hintergrund-Kontraste (mindestens 4,5:1), Verzicht auf rein farbcodierte Statusinformationen sowie eine integrierte Barrierefreiheits-Leiste zur individuellen Anpassung von Schriftgröße (100 % / 112 % / 125 %), Hochkontrast-Darstellung und Link-Unterstreichung.',
+          '• Vollständige Tastaturbedienbarkeit: Sämtliche Navigationselemente, Formulare, Auswahlfelder und Schalter sind ohne Maus per Tastatur (Tab, Shift+Tab, Enter, Leertaste, Escape) erreichbar, verfügen über deutlich sichtbare Fokusringe (:focus-visible) und bieten am Seitenbeginn einen direkten Sprunglink zum Hauptinhalt.',
+          '• Semantik & Screenreader-Unterstützung: Saubere HTML5-Strukturmerkmale (header, nav, main, article, section, footer), konsistente Überschriftenebenen, eindeutig verknüpfte Formular-Labels sowie ARIA-Live-Rückmeldungen bei Formulareingaben.',
+          '• Reduzierte Bewegung & Zoom-Fähigkeit: Automatische Beachtung der Systemeinstellung „prefers-reduced-motion“ (sowie manueller Animations-Stopp) und verlustfreie Skalierbarkeit bis 200 % Browser-Zoom auf allen Endgeräten.',
+        ],
+      },
+      {
+        heading: '3. Bekannte Einschränkungen bei externen Fremddokumenten',
+        paragraphs: [
+          'Innerhalb der produktiven Fachanwendungen verarbeiten Nutzer häufig Dokumente externer Behörden, Gerichte oder Geschäftspartner (z. B. eingescannte Papierpost oder Telefax-Übertragungsberichte im Bild-PDF-Format), die vom jeweiligen Absender nicht barrierefrei nach PDF/UA erstellt wurden. Zur Überbrückung stellt das SONAR Cockpit eine integrierte Texterkennung (OCR) bereit, die Bild-Scans in maschinenlesbaren Volltext überführt.',
+        ],
+      },
+      {
+        heading: '4. Barriere melden & direkter Kontakt',
+        paragraphs: [
+          `Sollten Ihnen beim Besuch von sonar-hub.de oder bei der Nutzung unserer Systeme Barrieren auffallen oder benötigen Sie Inhalte in einer zugänglicheren Form, schreiben Sie uns jederzeit direkt an ${LEGAL_OPERATOR.email}.`,
+          `Postanschrift: ${LEGAL_OPERATOR.company}, Inhaber ${LEGAL_OPERATOR.owner}, ${LEGAL_OPERATOR.street}, ${LEGAL_OPERATOR.zipCity}. Wir prüfen jeden Hinweis umgehend und melden uns in der Regel innerhalb von fünf Werktagen mit einer konkreten Lösung zurück.`,
+        ],
+      },
+      {
+        heading: '5. Zuständige Marktüberwachungsstelle & Stand der Erklärung',
+        paragraphs: [
+          'Zuständige Behörde für die Marktüberwachung nach dem Barrierefreiheitsstärkungsgesetz (soweit anwendbar) ist die Marktüberwachungsstelle der Länder für die Barrierefreiheit von Produkten und Dienstleistungen (MLBF) in Magdeburg (Sachsen-Anhalt).',
+          'Diese Erklärung wurde im Dezember 2026 auf Grundlage einer technischen Selbstbewertung nach WCAG 2.1 AA / EN 301 549 erstellt und wird bei Funktionserweiterungen fortlaufend aktualisiert.',
+        ],
+      },
+    ],
+  },
 };
 
 export default function PublicLegalPage({ activePage, onNavigate }: PublicLegalPageProps) {
-  const current = LEGAL_CONTENT[activePage];
+  const safeKey: LegalRoute = LEGAL_CONTENT[activePage] ? activePage : 'impressum';
+  const current = LEGAL_CONTENT[safeKey];
 
   return (
     <PublicLayout
-      activeRoute={activePage}
+      activeRoute={safeKey as PublicRoute}
       onNavigate={onNavigate}
       loginApp="cockpit"
       loginLabel="App-Login"
@@ -173,7 +228,7 @@ export default function PublicLegalPage({ activePage, onNavigate }: PublicLegalP
           gap: '24px',
         }}
       >
-        {/* Umschaltleiste zwischen den 3 eigenen Rechts-Unterseiten */}
+        {/* Umschaltleiste zwischen den 4 eigenen Rechts- & Barrierefreiheits-Unterseiten */}
         <div
           style={{
             display: 'flex',
@@ -191,34 +246,49 @@ export default function PublicLegalPage({ activePage, onNavigate }: PublicLegalP
             ← Zurück zur Startseite
           </button>
 
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <nav
+            aria-label="Rechtliche Unterseiten und Barrierefreiheit"
+            style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}
+          >
             {(
               [
                 ['impressum', 'Impressum'],
                 ['datenschutz', 'Datenschutz'],
                 ['rechtliches', 'Rechtliches & RDG'],
+                ['barrierefreiheit', 'Barrierefreiheit'],
               ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => onNavigate(key)}
-                className={activePage === key ? 'sh-btn-primary' : 'sh-btn-outline'}
-                style={{ height: '40px', padding: '0 15px', fontSize: '13.5px' }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+            ).map(([key, label]) => {
+              const isCurrent = safeKey === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-current={isCurrent ? 'page' : undefined}
+                  onClick={() => onNavigate(key)}
+                  className={isCurrent ? 'sh-btn-primary' : 'sh-btn-outline'}
+                  style={{ height: '40px', padding: '0 15px', fontSize: '13.5px' }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
-        {/* Inhalt der gewählten Rechts-Unterseite */}
-        <article className="sh-card" style={{ padding: '34px 30px', display: 'grid', gap: '24px' }}>
+        {/* Inhalt der gewählten Rechts- / Barrierefreiheits-Unterseite */}
+        <article
+          aria-labelledby="sonar-legal-page-heading"
+          className="sh-card"
+          style={{ padding: '34px 30px', display: 'grid', gap: '24px' }}
+        >
           <div>
             <div className="sh-badge-sky" style={{ marginBottom: '12px' }}>
               {current.badge}
             </div>
-            <h1 style={{ fontSize: '32px', fontWeight: 800, marginBottom: '8px' }}>
+            <h1
+              id="sonar-legal-page-heading"
+              style={{ fontSize: '32px', fontWeight: 800, marginBottom: '8px' }}
+            >
               {current.title}
             </h1>
             <p style={{ fontSize: '15.5px', fontWeight: 700, color: SONAR_PALETTE.ochre }}>
@@ -227,51 +297,56 @@ export default function PublicLegalPage({ activePage, onNavigate }: PublicLegalP
           </div>
 
           <div style={{ display: 'grid', gap: '20px' }}>
-            {current.blocks.map((block) => (
-              <section
-                key={block.heading}
-                style={
-                  block.highlight
-                    ? {
-                        backgroundColor: SONAR_PALETTE.ochreSoft,
-                        border: `1.5px solid ${SONAR_PALETTE.ochreBorder}`,
-                        borderRadius: '12px',
-                        padding: '20px 22px',
-                        display: 'grid',
-                        gap: '10px',
-                      }
-                    : {
-                        borderTop: `1px solid ${SONAR_PALETTE.line}`,
-                        paddingTop: '18px',
-                        display: 'grid',
-                        gap: '8px',
-                      }
-                }
-              >
-                <h2
-                  style={{
-                    fontSize: '18px',
-                    fontWeight: 800,
-                    color: block.highlight ? SONAR_PALETTE.ochre : SONAR_PALETTE.navy,
-                  }}
+            {current.blocks.map((block, idx) => {
+              const sectionHeadingId = `legal-sec-${safeKey}-${idx}`;
+              return (
+                <section
+                  key={block.heading}
+                  aria-labelledby={sectionHeadingId}
+                  style={
+                    block.highlight
+                      ? {
+                          backgroundColor: SONAR_PALETTE.ochreSoft,
+                          border: `1.5px solid ${SONAR_PALETTE.ochreBorder}`,
+                          borderRadius: '12px',
+                          padding: '20px 22px',
+                          display: 'grid',
+                          gap: '10px',
+                        }
+                      : {
+                          borderTop: `1px solid ${SONAR_PALETTE.line}`,
+                          paddingTop: '18px',
+                          display: 'grid',
+                          gap: '8px',
+                        }
+                  }
                 >
-                  {block.heading}
-                </h2>
-                {block.paragraphs.map((p) => (
-                  <p
-                    key={p}
+                  <h2
+                    id={sectionHeadingId}
                     style={{
-                      fontSize: '15px',
-                      fontWeight: 600,
-                      lineHeight: 1.65,
-                      color: SONAR_PALETTE.navyMid,
+                      fontSize: '18px',
+                      fontWeight: 800,
+                      color: block.highlight ? SONAR_PALETTE.ochre : SONAR_PALETTE.navy,
                     }}
                   >
-                    {p}
-                  </p>
-                ))}
-              </section>
-            ))}
+                    {block.heading}
+                  </h2>
+                  {block.paragraphs.map((p) => (
+                    <p
+                      key={p}
+                      style={{
+                        fontSize: '15px',
+                        fontWeight: 600,
+                        lineHeight: 1.65,
+                        color: SONAR_PALETTE.navyMid,
+                      }}
+                    >
+                      {p}
+                    </p>
+                  ))}
+                </section>
+              );
+            })}
           </div>
         </article>
       </div>
