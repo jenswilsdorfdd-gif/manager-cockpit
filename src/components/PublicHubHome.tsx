@@ -1,9 +1,13 @@
 // src/components/PublicHubHome.tsx
-// Öffentliche Hauptseite (sonar-hub.de): Praxis-Trust, EU-Datenschutz & Nachhaltigkeit sowie direkte Verlinkung auf die 3 Unterseiten
+// Öffentliche Hauptseite (sonar-hub.de):
+// - Praxis-Trust (inkl. abmahnsicherer §-5-UWG-Einordnung), technische Vertrauens-Siegel,
+//   EU-Datenschutz, EU-KI-VO & Umweltverantwortung sowie direkte Verlinkung auf die 3 Unterseiten
+// - Barrierearm nach BFSG / BITV 2.0 / WCAG 2.1 AA (Landmark-Semantik, Tastaturfokus & Zoom-Sicherheit)
 
 import { type MouseEvent } from 'react';
 import PublicLayout, {
   PublicAccessForm,
+  SonarTrustSeals,
   SONAR_PALETTE,
   type PublicRoute,
 } from './PublicLayout';
@@ -131,6 +135,16 @@ const STANDARDS_ITEMS = [
     text: 'Jeder Betrieb arbeitet in seinem klar abgetrennten Bereich; vertrauliche Stammdaten werden vor externen Prüfschritten automatisch geschützt.',
   },
   {
+    badge: 'Lokale Vorab-Schwärzung & EU-KI-VO',
+    title: 'Stammdaten-Schutzschild & menschliche Freigabe',
+    text: 'Sensible Identifikations-, Steuer- und Kontodaten werden im Cockpit vorab maskiert; sämtliche Entwürfe stehen unter Ihrer eigenen Endkontrolle (Art. 50 KI-VO).',
+  },
+  {
+    badge: 'Barrierearm nach WCAG 2.1 AA',
+    title: 'Zugänglich per Tastatur, Kontrast & Skalierung',
+    text: 'Durchgängige Tastaturbedienbarkeit, hohe Kontraste, anpassbare Schriftgrößen (bis 125 %) und saubere Screenreader-Struktur gemäß EN 301 549 / BITV 2.0.',
+  },
+  {
     badge: 'Grün & papierlos arbeiten',
     title: 'Ressourcenschonend ohne Papier- und Ordnerberge',
     text: 'Digitale Fallakten, Online-Unterschrift sowie direkter E-Mail- und E-Fax-Versand sparen tausende Blatt Papier, Toner und physische Postwege.',
@@ -141,6 +155,18 @@ const STANDARDS_ITEMS = [
     text: 'Kurze digitale Wege, schnelle Ladezeiten und gebündelte Werkzeuge sparen im Betriebsalltag spürbar Zeit, Energie und unnötige Fahrten.',
   },
 ];
+
+function prefersReducedMotionNow(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.localStorage.getItem('sonar_a11y_reduce_motion') === '1') return true;
+  } catch (_e) {
+    // Privatmodus ignorieren
+  }
+  return Boolean(
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
 
 export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
   const handleSubpageClick = (
@@ -153,9 +179,23 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+    if (!el) return;
+
+    const behavior: ScrollBehavior = prefersReducedMotionNow() ? 'auto' : 'smooth';
+    el.scrollIntoView({ behavior });
+
+    if (id === 'zugang-anfragen') {
+      const firstInput = document.getElementById('sonar-field-area');
+      if (firstInput) {
+        firstInput.focus({ preventScroll: true });
+        return;
+      }
     }
+
+    if (!el.hasAttribute('tabindex')) {
+      el.setAttribute('tabindex', '-1');
+    }
+    el.focus({ preventScroll: true });
   };
 
   return (
@@ -164,13 +204,18 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
         className="sh-container"
         style={{ paddingTop: '36px', paddingBottom: '64px', display: 'grid', gap: '40px' }}
       >
-        {/* 1. HERO: EMPFANG & ÜBERBLICK */}
-        <section className="sh-card" style={{ padding: '40px 32px' }}>
+        {/* 1. HERO: EMPFANG, ÜBERBLICK & TECHNISCHE VERTRAUENS-SIEGEL */}
+        <section
+          aria-labelledby="sonar-home-hero-heading"
+          className="sh-card"
+          style={{ padding: '40px 32px' }}
+        >
           <div className="sh-badge-sky" style={{ marginBottom: '16px' }}>
             Aus der Unternehmer-Praxis • Seit über 1 Jahr im Live-Betrieb
           </div>
 
           <h1
+            id="sonar-home-hero-heading"
             style={{
               fontSize: 'clamp(30px, 4.2vw, 48px)',
               lineHeight: 1.12,
@@ -217,7 +262,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
               type="button"
               onClick={() => scrollToSection('zugang-anfragen')}
               className="sh-btn-outline"
-              style={{ height: '46px', padding: '0 20px', fontSize: '15px' }}
+              style={{ minHeight: '46px', padding: '8px 20px', fontSize: '15px' }}
             >
               Zugang anfragen
             </button>
@@ -227,6 +272,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
             style={{
               borderTop: `1px solid ${SONAR_PALETTE.line}`,
               paddingTop: '20px',
+              marginBottom: '22px',
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
               gap: '16px',
@@ -245,22 +291,29 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
                 EU-datenschutzkonform
               </div>
               <div style={{ fontSize: '14px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
-                DSGVO-konforme Struktur, Mandantentrennung & null Werbe-Tracking
+                DSGVO-konforme Struktur, Mandantentrennung &amp; null Werbe-Tracking
               </div>
             </div>
             <div>
               <div style={{ fontSize: '20px', fontWeight: 800, color: SONAR_PALETTE.navy }}>
-                Papierlos & sauber
+                Papierlos &amp; sauber
               </div>
               <div style={{ fontSize: '14px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
                 Ressourcenschonend digital arbeiten ohne Akten- und Druckerschlacht
               </div>
             </div>
           </div>
+
+          {/* ABMAHNSICHERE TECHNISCHE ARCHITEKTUR- & VERTRAUENS-SIEGEL DIREKT IM EINSTIEG */}
+          <SonarTrustSeals />
         </section>
 
         {/* 2. TRUST-SEKTION: ECHTE ERGEBNISSE AUS DEM BETRIEBSALLTAG */}
-        <section className="sh-card" style={{ padding: '34px 28px' }}>
+        <section
+          aria-labelledby="sonar-home-trust-heading"
+          className="sh-card"
+          style={{ padding: '34px 28px' }}
+        >
           <div style={{ maxWidth: '820px', marginBottom: '24px' }}>
             <div
               style={{
@@ -274,7 +327,10 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
             >
               Aus der Praxis für die Praxis
             </div>
-            <h2 style={{ fontSize: '28px', fontWeight: 800, marginBottom: '8px' }}>
+            <h2
+              id="sonar-home-trust-heading"
+              style={{ fontSize: '28px', fontWeight: 800, marginBottom: '8px' }}
+            >
               Was passiert, wenn man Vorgänge und Zahlen im Betrieb selbst sauber gegenprüft
             </h2>
             <p style={{ fontSize: '15.5px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
@@ -327,10 +383,24 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
               </article>
             ))}
           </div>
+
+          <p
+            style={{
+              marginTop: '18px',
+              fontSize: '12.5px',
+              fontWeight: 600,
+              color: SONAR_PALETTE.navyMid,
+              lineHeight: 1.5,
+            }}
+          >
+            Hinweis zur Einordnung: Dokumentierte reale Vorgänge aus dem eigenen Geschäftsbetrieb.
+            Ergebnisse im Einzelfall hängen stets von der jeweiligen Sach- und Aktenlage ab; die
+            Werkzeuge ersetzen keine Rechts- oder Steuerberatung (§§ 2, 3 RDG / StBerG).
+          </p>
         </section>
 
         {/* 3. DIE DREI TOOLS IM ÜBERBLICK – ALLE BUTTONS FÜHREN AUF DIE ERKLÄR-UNTERSEITEN */}
-        <section id="bereiche">
+        <section id="bereiche" aria-labelledby="sonar-home-tools-heading">
           <div style={{ marginBottom: '20px', maxWidth: '780px' }}>
             <div
               style={{
@@ -344,7 +414,10 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
             >
               Drei Werkzeuge – ein Systemgedanke
             </div>
-            <h2 style={{ fontSize: '28px', fontWeight: 800, marginBottom: '6px' }}>
+            <h2
+              id="sonar-home-tools-heading"
+              style={{ fontSize: '28px', fontWeight: 800, marginBottom: '6px' }}
+            >
               Welche Bereiche Sie im SONAR Hub erwarten
             </h2>
             <p style={{ fontSize: '15.5px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
@@ -418,9 +491,10 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
                   className="sh-btn-primary"
                   style={{
                     width: '100%',
-                    height: '46px',
+                    height: 'auto',
+                    minHeight: '46px',
+                    padding: '10px 18px',
                     fontSize: '14.5px',
-                    whiteSpace: 'nowrap',
                   }}
                 >
                   {tool.ctaText}
@@ -430,8 +504,12 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
           </div>
         </section>
 
-        {/* 4. EU-DATENSCHUTZ & UMWELTBEWUSST PAPIERLOS ARBEITEN */}
-        <section className="sh-card" style={{ padding: '34px 28px' }}>
+        {/* 4. EU-DATENSCHUTZ, BARRIEREFREIHEIT & UMWELTBEWUSST PAPIERLOS ARBEITEN */}
+        <section
+          aria-labelledby="sonar-home-standards-heading"
+          className="sh-card"
+          style={{ padding: '34px 28px' }}
+        >
           <div style={{ maxWidth: '820px', marginBottom: '22px' }}>
             <div
               style={{
@@ -443,14 +521,18 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
                 marginBottom: '6px',
               }}
             >
-              EU-Datenschutz & Umweltverantwortung
+              EU-Datenschutz, Barrierefreiheit &amp; Umweltverantwortung
             </div>
-            <h2 style={{ fontSize: '28px', fontWeight: 800, marginBottom: '8px' }}>
-              Rechtssicher nach EU-Maßstäben – und konsequent papierlos im Betrieb
+            <h2
+              id="sonar-home-standards-heading"
+              style={{ fontSize: '28px', fontWeight: 800, marginBottom: '8px' }}
+            >
+              Rechtssicher nach EU-Maßstäben – zugänglich und konsequent papierlos im Betrieb
             </h2>
             <p style={{ fontSize: '15.5px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
-              Moderne Unternehmensführung bedeutet für uns beides: kompromissloser Schutz sensibler
-              Betriebsdaten und sauberes, ressourcenschonendes Arbeiten ohne Papierverschwendung.
+              Moderne Unternehmensführung bedeutet für uns dreierlei: kompromissloser Schutz
+              sensibler Betriebsdaten, barrierearme Bedienbarkeit für jeden Arbeitsplatz und
+              ressourcenschonendes Arbeiten ohne Papierverschwendung.
             </p>
           </div>
 
