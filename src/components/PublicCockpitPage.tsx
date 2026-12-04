@@ -1,9 +1,13 @@
 // src/components/PublicCockpitPage.tsx
-// Öffentliche Produkt- & Angebotsseite für das SONAR Cockpit (sonar-hub.de/cockpit) im klaren 3-Farben-Design
+// Öffentliche Produkt- & Angebotsseite für das SONAR Cockpit (sonar-hub.de/cockpit):
+// - Klares 3-Farben-Design inkl. Schnell-Rechner, 12 Alltags-Bausteinen, 4-Schritte-Ablauf & 3 Tarifen
+// - Abmahnsichere technische Architektur- & Vertrauens-Siegel (§ 5 UWG & PAngV B2B-konform)
+// - Barrierearm nach BFSG / BITV 2.0 / WCAG 2.1 AA (Screenreader-Slider, Live-Output, Tastaturfokus & Zoom-Schutz)
 
 import { useState } from 'react';
 import PublicLayout, {
   PublicAccessForm,
+  SonarTrustSeals,
   SONAR_PALETTE,
   type PublicRoute,
 } from './PublicLayout';
@@ -99,7 +103,7 @@ const TIERS = [
       '1 eigener Betrieb im System hinterlegt',
       'Bis zu 3 Mitarbeiter-Postfächer',
       '20 komplette Fall-Ausarbeitungen / Monat',
-      '150 Dokument-Scans / Monat',
+      '150 Dokument- & E-Mail-Scans / Monat',
       '100 Fax-Seiten / Monat inkl. Sendebericht',
       'Volle Ausarbeitungs-Qualität ohne Drosselung',
     ],
@@ -114,7 +118,7 @@ const TIERS = [
       'Bis zu 3 eigene Betriebe / Firmen',
       'Bis zu 8 Mitarbeiter-Postfächer',
       '40 komplette Fall-Ausarbeitungen / Monat',
-      '400 Dokument-Scans / Monat',
+      '400 Dokument- & E-Mail-Scans / Monat',
       '300 Fax-Seiten / Monat inkl. Sendebericht',
       'Volle Ausarbeitungs-Qualität ohne Drosselung',
     ],
@@ -129,12 +133,24 @@ const TIERS = [
       'Bis zu 10 eigene Betriebe / Gesellschaften',
       'Bis zu 20 Mitarbeiter-Postfächer',
       '80 komplette Fall-Ausarbeitungen / Monat',
-      '800 Dokument-Scans / Monat',
+      '800 Dokument- & E-Mail-Scans / Monat',
       '500 Fax-Seiten / Monat + eigene Faxnummer inklusive',
       'Volle Ausarbeitungs-Qualität ohne Drosselung',
     ],
   },
 ];
+
+function prefersReducedMotionNow(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.localStorage.getItem('sonar_a11y_reduce_motion') === '1') return true;
+  } catch (_e) {
+    // Privatmodus ignorieren
+  }
+  return Boolean(
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
 
 export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps) {
   const [externalSpend, setExternalSpend] = useState(1200);
@@ -147,7 +163,20 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
 
   const scrollToForm = () => {
     const el = document.getElementById('zugang-anfragen');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    if (!el) return;
+
+    const behavior: ScrollBehavior = prefersReducedMotionNow() ? 'auto' : 'smooth';
+    el.scrollIntoView({ behavior });
+
+    const firstSelect = document.getElementById('sonar-field-area');
+    if (firstSelect) {
+      firstSelect.focus({ preventScroll: true });
+    } else {
+      if (!el.hasAttribute('tabindex')) {
+        el.setAttribute('tabindex', '-1');
+      }
+      el.focus({ preventScroll: true });
+    }
   };
 
   const cockpitPrice = 250;
@@ -169,15 +198,20 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
         className="sh-container"
         style={{ paddingTop: '36px', paddingBottom: '64px', display: 'grid', gap: '40px' }}
       >
-        {/* HERO + KOSTEN-VERGLEICHSRECHNER OBEN (INKL. CTA #2) */}
-        <section className="sh-card" style={{ padding: '36px 28px' }}>
+        {/* HERO + KOSTEN-VERGLEICHSRECHNER OBEN (INKL. CTA #2 & VERTRAUENS-SIEGEL) */}
+        <section
+          aria-labelledby="sonar-cockpit-hero-heading"
+          className="sh-card"
+          style={{ padding: '36px 28px', display: 'grid', gap: '28px' }}
+        >
           <div className="sh-grid-2" style={{ alignItems: 'start', gap: '32px' }}>
             <div>
               <div className="sh-badge-sky" style={{ marginBottom: '16px' }}>
-                Für Betriebe, Handwerk & Einzelunternehmer
+                Für Betriebe, Handwerk &amp; Einzelunternehmer
               </div>
 
               <h1
+                id="sonar-cockpit-hero-heading"
                 style={{
                   fontSize: 'clamp(28px, 3.8vw, 44px)',
                   lineHeight: 1.13,
@@ -204,14 +238,21 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
 
               {/* CTA #2 */}
               <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '18px' }}>
-                <button type="button" onClick={scrollToForm} className="sh-btn-primary">
-                  Jetzt ab 250 € starten & anfragen
+                <button
+                  type="button"
+                  onClick={scrollToForm}
+                  className="sh-btn-primary"
+                  style={{ height: 'auto', minHeight: '46px', padding: '10px 22px' }}
+                >
+                  Jetzt ab 250 € starten &amp; anfragen
                 </button>
                 <a
                   href={buildSubdomainAppUrl('cockpit', 'login')}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label="Zum Cockpit-Login unter cockpit.sonar-hub.de (öffnet in neuem Tab)"
                   className="sh-btn-secondary"
+                  style={{ height: 'auto', minHeight: '46px', padding: '10px 20px' }}
                 >
                   Zum Cockpit-Login
                 </a>
@@ -222,8 +263,10 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
               </p>
             </div>
 
-            {/* SCHLICHTE RECHNER-BOX IM SELBEN 3-FARBEN-LOOK */}
+            {/* SCHLICHTE, VOLL BARRIEREFREIE RECHNER-BOX IM SELBEN 3-FARBEN-LOOK */}
             <div
+              role="region"
+              aria-labelledby="sonar-calc-heading"
               style={{
                 backgroundColor: SONAR_PALETTE.surface,
                 border: `1px solid ${SONAR_PALETTE.line}`,
@@ -246,62 +289,102 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
                 >
                   Schnell-Rechner für Ihren Betrieb
                 </div>
-                <h2 style={{ fontSize: '20px', fontWeight: 800 }}>
+                <h2 id="sonar-calc-heading" style={{ fontSize: '20px', fontWeight: 800 }}>
                   Was kostet Sie der Papierkrieg heute jeden Monat?
                 </h2>
               </div>
 
               <div style={{ display: 'grid', gap: '14px' }}>
-                <label style={{ display: 'grid', gap: '6px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 700 }}>
-                    <span>Externe Kosten für Standardbriefe & Rückfragen</span>
-                    <span>{formatEur(externalSpend)} € / Monat</span>
+                <div style={{ display: 'grid', gap: '6px' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      flexWrap: 'wrap',
+                      fontSize: '14px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <label htmlFor="calc-external-spend">
+                      Externe Kosten für Standardbriefe &amp; Rückfragen
+                    </label>
+                    <span aria-hidden="true">{formatEur(externalSpend)} € / Monat</span>
                   </div>
                   <input
+                    id="calc-external-spend"
                     type="range"
                     min={0}
                     max={3000}
                     step={50}
                     value={externalSpend}
+                    aria-valuetext={`${formatEur(externalSpend)} Euro pro Monat`}
                     onChange={(e) => setExternalSpend(Number(e.target.value))}
                     className="sh-slider"
                   />
-                </label>
+                </div>
 
-                <label style={{ display: 'grid', gap: '6px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 700 }}>
-                    <span>Ihre eigene Such- & Bürozeit für Post & Fristen</span>
-                    <span>{monthlyHours} Std. / Monat</span>
+                <div style={{ display: 'grid', gap: '6px' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      flexWrap: 'wrap',
+                      fontSize: '14px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <label htmlFor="calc-monthly-hours">
+                      Ihre eigene Such- &amp; Bürozeit für Post &amp; Fristen
+                    </label>
+                    <span aria-hidden="true">{monthlyHours} Std. / Monat</span>
                   </div>
                   <input
+                    id="calc-monthly-hours"
                     type="range"
                     min={2}
                     max={40}
                     step={1}
                     value={monthlyHours}
+                    aria-valuetext={`${monthlyHours} Stunden pro Monat`}
                     onChange={(e) => setMonthlyHours(Number(e.target.value))}
                     className="sh-slider"
                   />
-                </label>
+                </div>
 
-                <label style={{ display: 'grid', gap: '6px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 700 }}>
-                    <span>Wert Ihrer eigenen Arbeitsstunde</span>
-                    <span>{formatEur(hourlyValue)} € / Std.</span>
+                <div style={{ display: 'grid', gap: '6px' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      flexWrap: 'wrap',
+                      fontSize: '14px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <label htmlFor="calc-hourly-value">Wert Ihrer eigenen Arbeitsstunde</label>
+                    <span aria-hidden="true">{formatEur(hourlyValue)} € / Std.</span>
                   </div>
                   <input
+                    id="calc-hourly-value"
                     type="range"
                     min={40}
                     max={200}
                     step={5}
                     value={hourlyValue}
+                    aria-valuetext={`${formatEur(hourlyValue)} Euro pro Stunde`}
                     onChange={(e) => setHourlyValue(Number(e.target.value))}
                     className="sh-slider"
                   />
-                </label>
+                </div>
               </div>
 
               <div
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
                 style={{
                   borderTop: `1px solid ${SONAR_PALETTE.line}`,
                   paddingTop: '16px',
@@ -309,16 +392,32 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
                   gap: '10px',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'baseline',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                  }}
+                >
                   <span style={{ fontSize: '14.5px', fontWeight: 700, color: SONAR_PALETTE.navyMid }}>
-                    Ihre bisherigen Kosten (Zeit & Externe):
+                    Ihre bisherigen Kosten (Zeit &amp; Externe):
                   </span>
                   <span style={{ fontSize: '20px', fontWeight: 800, color: SONAR_PALETTE.navy }}>
                     {formatEur(currentTotal)} € / Monat
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'baseline',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                  }}
+                >
                   <span style={{ fontSize: '14.5px', fontWeight: 700, color: SONAR_PALETTE.navyMid }}>
                     SONAR Cockpit (Bronze-Normalfall):
                   </span>
@@ -340,16 +439,21 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
                   }}
                 >
                   {monthlySavings > 0
-                    ? `Sie sparen jeden Monat rund ${formatEur(monthlySavings)} € – das sind hochgerechnet rund ${formatEur(yearlySavings)} € im Jahr.`
+                    ? `Modellrechnung anhand Ihrer Reglerwerte: rund ${formatEur(monthlySavings)} € monatlicher Kostenvorteil (rund ${formatEur(yearlySavings)} € pro Jahr).`
                     : 'Schon ein einziger sauber geklärter Vorgang im Monat holt den gesamten Monatsbeitrag wieder herein.'}
                 </p>
               </div>
             </div>
           </div>
+
+          {/* ABMAHNSICHERE TECHNISCHE ARCHITEKTUR- & VERTRAUENS-SIEGEL (§ 5 UWG KONFORM) */}
+          <div style={{ borderTop: `1px solid ${SONAR_PALETTE.line}`, paddingTop: '20px' }}>
+            <SonarTrustSeals />
+          </div>
         </section>
 
         {/* 12 ALLTAGS-BAUSTEINE + DIREKTER ZWISCHEN-CTA (#3) */}
-        <section>
+        <section aria-labelledby="sonar-cockpit-features-heading">
           <div style={{ maxWidth: '780px', marginBottom: '22px' }}>
             <div
               style={{
@@ -363,7 +467,10 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
             >
               Alles drin – ohne Fachchinesisch
             </div>
-            <h2 style={{ fontSize: '28px', fontWeight: 800, marginBottom: '6px' }}>
+            <h2
+              id="sonar-cockpit-features-heading"
+              style={{ fontSize: '28px', fontWeight: 800, marginBottom: '6px' }}
+            >
               So viel nimmt Ihnen das SONAR Cockpit im Alltag ab
             </h2>
             <p style={{ fontSize: '15.5px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
@@ -410,14 +517,23 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
                 Ablauf live im eigenen Browser.
               </p>
             </div>
-            <button type="button" onClick={scrollToForm} className="sh-btn-primary">
+            <button
+              type="button"
+              onClick={scrollToForm}
+              className="sh-btn-primary"
+              style={{ height: 'auto', minHeight: '46px', padding: '10px 22px' }}
+            >
               Unverbindlichen Testzugang sichern
             </button>
           </div>
         </section>
 
         {/* IN 4 EINFACHEN SCHRITTEN (OHNE TECH-PAYLOADS) */}
-        <section className="sh-card" style={{ padding: '32px 28px' }}>
+        <section
+          aria-labelledby="sonar-cockpit-workflow-heading"
+          className="sh-card"
+          style={{ padding: '32px 28px' }}
+        >
           <div style={{ maxWidth: '760px', marginBottom: '22px' }}>
             <div
               style={{
@@ -431,7 +547,7 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
             >
               Einfacher Ablauf
             </div>
-            <h2 style={{ fontSize: '28px', fontWeight: 800 }}>
+            <h2 id="sonar-cockpit-workflow-heading" style={{ fontSize: '28px', fontWeight: 800 }}>
               Vom Briefkasten bis zum fertigen Nachweis in 4 klaren Schritten
             </h2>
           </div>
@@ -467,9 +583,9 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
           </div>
         </section>
 
-        {/* TARIFE & FAIRE KONTINGENTE (STAND 03.12.2026) + CTA #4 */}
-        <section>
-          <div style={{ maxWidth: '820px', marginBottom: '22px' }}>
+        {/* TARIFE & FAIRE KONTINGENTE (1:1 SYNCHRON ZUM COCKPIT-TARIFKATALOG) + CTA #4 */}
+        <section aria-labelledby="sonar-cockpit-pricing-heading">
+          <div style={{ maxWidth: '840px', marginBottom: '22px' }}>
             <div
               style={{
                 fontSize: '13px',
@@ -480,14 +596,20 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
                 marginBottom: '6px',
               }}
             >
-              Klare Pakete & volle Kostenkontrolle
+              Klare Pakete &amp; volle Kostenkontrolle
             </div>
-            <h2 style={{ fontSize: '28px', fontWeight: 800, marginBottom: '6px' }}>
+            <h2
+              id="sonar-cockpit-pricing-heading"
+              style={{ fontSize: '28px', fontWeight: 800, marginBottom: '6px' }}
+            >
               Starten Sie im Normalfall bei 250 € – und wachsen Sie nur, wenn Ihr Betrieb wächst
             </h2>
             <p style={{ fontSize: '15.5px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
-              In jedem Paket steckt dieselbe volle Ausarbeitungs-Qualität. Bis zu 6 Arbeitsschritte
-              innerhalb von 24 Stunden an derselben Akte zählen fair als nur 1 Fall.
+              In jedem Paket steckt dieselbe volle Ausarbeitungs-Qualität. Sämtliche Schritte einer
+              eröffneten Fall-Ausarbeitung (Lageeinschätzung, Strategie, Entwurf, Gegenprüfung und
+              Nachschärfung) zählen fair als nur 1 Fall. Alle Preise verstehen sich netto zzgl.
+              gesetzlicher USt. ausschließlich für gewerbliche Kunden, Freiberufler und Unternehmen
+              (§ 14 BGB).
             </p>
           </div>
 
@@ -515,7 +637,7 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
                     {tier.name}
                   </h3>
 
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginBottom: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap', marginBottom: '12px' }}>
                     <span style={{ fontSize: '34px', fontWeight: 800, color: SONAR_PALETTE.navy }}>
                       {tier.price}
                     </span>
@@ -573,7 +695,7 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
                   type="button"
                   onClick={scrollToForm}
                   className={tier.highlight ? 'sh-btn-primary' : 'sh-btn-secondary'}
-                  style={{ width: '100%' }}
+                  style={{ width: '100%', height: 'auto', minHeight: '46px', padding: '10px 18px' }}
                 >
                   {tier.name} anfragen
                 </button>
@@ -581,7 +703,7 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
             ))}
           </div>
 
-          {/* SPITZEN-PUFFER & ZUSATZPAKETE */}
+          {/* SPITZEN-PUFFER & ZUSATZPAKETE (SYNCHRON ZUR KONTINGENT-AMPEL IM COCKPIT) */}
           <div
             className="sh-card"
             style={{
@@ -590,21 +712,25 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
               fontSize: '14.5px',
               fontWeight: 600,
               color: SONAR_PALETTE.navyMid,
+              lineHeight: 1.6,
             }}
           >
             <strong style={{ color: SONAR_PALETTE.navy }}>
-              Fairer Schutz bei Arbeitsspitzen & unverfallbare Zusatzpakete:
+              4-stufige Kontingent-Ampel, kostenfreier 50-%-Kulanzpuffer &amp; flexible Zusatzpakete:
             </strong>{' '}
-            Kein plötzlicher Arbeitsstopp mitten im Vorgang – bei einer einmaligen Monats-Spitze
-            lässt sich ein 50-%-Puffer zuschalten. Wer dauerhaft oder punktuell mehr braucht, bucht
-            einfach unverfallbare Pakete nach (z. B. +5 Fälle für 35 €, +50 Fax-Seiten für 12 €,
-            +100 Scans für 15 € oder Kombi-Paket für 79 €). Für größere Gruppen ist auf Anfrage auch
-            ein Eigenbetrieb möglich.
+            Kein plötzlicher Arbeitsstopp mitten im Vorgang – unsere transparente Kontingent-Ampel
+            informiert rechtzeitig ab 80 %, und bei einer einmaligen Monats-Spitze lässt sich mit
+            1 Klick ein kostenfreier +50-%-Fair-Use-Kulanzpuffer (0 €) zuschalten. Wer punktuell
+            mehr Volumen benötigt, bucht jederzeit ohne Tarifbindung Einzelpakete nach (+10
+            Fall-Ausarbeitungen für 39 € netto, +100 Dokument- &amp; Mail-Scans für 15 € netto, +100
+            Cloud-Fax-Seiten für 19 € netto). Für größere Gruppen ist auf Anfrage auch ein
+            Eigenbetrieb (Enterprise / BYOK) möglich.
           </div>
         </section>
 
         {/* VERBINDLICHER RECHTS- & STEUERBERATUNGSHINWEIS (RDG / StBerG) */}
         <section
+          aria-labelledby="sonar-cockpit-rdg-heading"
           className="sh-card"
           style={{
             backgroundColor: SONAR_PALETTE.ochreSoft,
@@ -613,8 +739,11 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
             padding: '24px 28px',
           }}
         >
-          <h2 style={{ fontSize: '18px', fontWeight: 800, color: SONAR_PALETTE.ochre, marginBottom: '8px' }}>
-            Wichtiger Hinweis zur Abgrenzung von Rechts- und Steuerberatung (§§ 2, 3 RDG & StBerG)
+          <h2
+            id="sonar-cockpit-rdg-heading"
+            style={{ fontSize: '18px', fontWeight: 800, color: SONAR_PALETTE.ochre, marginBottom: '8px' }}
+          >
+            Wichtiger Hinweis zur Abgrenzung von Rechts- und Steuerberatung (§§ 2, 3 RDG &amp; StBerG)
           </h2>
           <p style={{ fontSize: '14.5px', fontWeight: 600, color: SONAR_PALETTE.navy, lineHeight: 1.6 }}>
             Das SONAR Cockpit ist ein technisches Arbeits-, Organisations-, Fristen- und
