@@ -6,10 +6,11 @@ const REF_EXPIRY_KEY = 'sonar_affiliate_ref_exp';
 const REF_COOKIE_NAME = 'sonar_ref';
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
-// Zentrale Ziel-URL für das produktive SONAR Cockpit:
-// Sobald der DNS-CNAME für cockpit.sonar-hub.de auf Vercel aktiv ist, hier einfach auf 'https://cockpit.sonar-hub.de' stellen
+// Zentrale Ziel-Subdomains für die produktiven SONAR-Anwendungen
 export const COCKPIT_APP_URL = 'https://cockpit.sonar-hub.de';
 export const COCKPIT_FALLBACK_VERCEL_URL = 'https://sonar-loop.vercel.app';
+export const FOERDER_APP_URL = 'https://foerder.sonar-hub.de';
+export const MANAGEMENT_APP_URL = 'https://management.sonar-hub.de';
 
 // Zentrale Betreiber- & Impressumsdaten für den Außenauftritt (analog zum SONAR Cockpit)
 export const LEGAL_OPERATOR = {
@@ -19,7 +20,8 @@ export const LEGAL_OPERATOR = {
   zipCity: '22941 Delingsdorf',
   country: 'Deutschland',
   email: 'mail@agenturbooster.de',
-  brandName: 'SONAR Hub'
+  brandName: 'SONAR Hub',
+  jurisdictionCity: 'Ahrensburg',
 };
 
 function sanitizeRefCode(raw: string | null): string {
@@ -33,7 +35,9 @@ export function captureAffiliateRefFromUrl(): string | null {
 
   try {
     const params = new URLSearchParams(window.location.search);
-    const incoming = sanitizeRefCode(params.get('ref') || params.get('partner') || params.get('aff'));
+    const incoming = sanitizeRefCode(
+      params.get('ref') || params.get('partner') || params.get('aff')
+    );
 
     if (incoming) {
       const expiresAt = Date.now() + THIRTY_DAYS_MS;
@@ -41,7 +45,9 @@ export function captureAffiliateRefFromUrl(): string | null {
       window.localStorage.setItem(REF_EXPIRY_KEY, String(expiresAt));
 
       const cookieDate = new Date(expiresAt).toUTCString();
-      document.cookie = `${REF_COOKIE_NAME}=${encodeURIComponent(incoming)}; expires=${cookieDate}; path=/; SameSite=Lax`;
+      document.cookie = `${REF_COOKIE_NAME}=${encodeURIComponent(
+        incoming
+      )}; expires=${cookieDate}; path=/; SameSite=Lax`;
       return incoming;
     }
   } catch (_err) {
@@ -68,7 +74,9 @@ export function getActiveAffiliateRef(): string | null {
       window.localStorage.removeItem(REF_EXPIRY_KEY);
     }
 
-    const match = document.cookie.match(new RegExp('(?:^|; )' + REF_COOKIE_NAME + '=([^;]*)'));
+    const match = document.cookie.match(
+      new RegExp('(?:^|; )' + REF_COOKIE_NAME + '=([^;]*)')
+    );
     if (match && match[1]) {
       return sanitizeRefCode(decodeURIComponent(match[1]));
     }
@@ -88,4 +96,15 @@ export function buildCockpitAppUrl(mode?: 'login' | 'request'): string {
   if (ref) params.set('ref', ref);
   const query = params.toString();
   return query ? `${base}/?${query}` : base;
+}
+
+// Baut Ziel-URLs für alle drei produktiven Programm-Subdomains inkl. optionalem Partner-Code
+export function buildSubdomainAppUrl(
+  app: 'cockpit' | 'foerder' | 'management',
+  mode?: 'login' | 'request'
+): string {
+  if (app === 'cockpit') return buildCockpitAppUrl(mode);
+  const base = app === 'foerder' ? FOERDER_APP_URL : MANAGEMENT_APP_URL;
+  const ref = getActiveAffiliateRef();
+  return ref ? `${base}/?ref=${encodeURIComponent(ref)}` : base;
 }
