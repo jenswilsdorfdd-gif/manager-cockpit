@@ -1,5 +1,5 @@
 // src/App.tsx
-// Haupt-Router für sonar-hub.de (Startseite, Produkt-Landingpages, Rechts-Unterseiten) & das geschützte interne Manager-Cockpit
+// Haupt-Router für sonar-hub.de (Startseite, 3 Produkt-Unterseiten, 3 Rechts-Unterseiten) & das geschützte interne Manager-Cockpit
 
 import { useState, useEffect } from 'react';
 import { supabase } from './supabase';
@@ -43,22 +43,20 @@ function detectCurrentRoute(): RouteMode {
   const host = window.location.hostname.toLowerCase();
   const path = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
 
-  // Subdomain management.sonar-hub.de oder Pfad /management öffnet das geschützte interne Manager-Cockpit
+  // Nur Subdomain management.sonar-hub.de oder expliziter Pfad /management öffnet den internen Login
   if (host.startsWith('management.') || path === '/management' || path.startsWith('/management/')) {
     return 'management';
   }
 
-  // Produkt-Landingpage: SONAR Cockpit
+  // Produkt-Unterseiten (Erklär- & Angebotsseiten)
   if (path === '/cockpit' || path === '/cockpit.html' || path === '/sonar-cockpit') {
     return 'cockpit';
   }
 
-  // Produkt-Landingpage: SONAR Fördercockpit
   if (path === '/foerdercockpit' || path === '/foerder-cockpit' || path === '/foerder') {
     return 'foerdercockpit';
   }
 
-  // Produkt-Landingpage: SONAR Managercockpit
   if (path === '/managercockpit' || path === '/manager-cockpit') {
     return 'managercockpit';
   }
@@ -68,7 +66,6 @@ function detectCurrentRoute(): RouteMode {
   if (path === '/datenschutz') return 'datenschutz';
   if (path === '/rechtliches' || path === '/agb' || path === '/haftung') return 'rechtliches';
 
-  // Standard: Öffentliche Dachmarken-Startseite (sonar-hub.de)
   return 'home';
 }
 
@@ -110,7 +107,7 @@ const TaskManager = () => (
 );
 
 const FinanceLedger = () => (
-  <div className="fade-in" style={{ padding: '2.5rem', backgroundColor: '#111827', borderRadius: '16px', minHeight: '70vh', color: '#f9fafb', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)', borderTop: '4px solid #4f46e5' }}>
+  <div className="fade-in" style={{ padding: '2.5rem', backgroundColor: '#111827', borderRadius: '16px', minHeight: '70vh', color: '#f9fafb', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.5)', borderTop: '4px solid #4f46e5' }}>
     <h2 style={{ marginTop: 0, color: '#4f46e5', fontSize: '1.8rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>💰 Finanzen</h2>
     <p style={{ color: '#9ca3af', fontSize: '1.1rem' }}>Hier entsteht der detaillierte Cashflow-Tracker...</p>
   </div>
@@ -121,7 +118,6 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [activeView, setActiveView] = useState<'dashboard' | 'tasks' | 'finance' | 'chat'>('dashboard');
 
-  // Partner-/Affiliate-Parameter (?ref=...) beim Einstieg sichern & Browser-Zurück/Vorwärts überwachen
   useEffect(() => {
     captureAffiliateRefFromUrl();
 
@@ -133,18 +129,16 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Dynamischer Dokument-Titel passend zur aktiven Unterseite
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.title = ROUTE_TITLES[route] || ROUTE_TITLES.home;
     }
   }, [route]);
 
-  // Sauberer SPA-Seitenwechsel ohne Neuladen unter Beibehaltung aktiver Query-Parameter
   const navigateTo = (target: RouteMode, anchorId?: string) => {
     if (typeof window !== 'undefined') {
       const currentSearch = window.location.search || '';
-      const nextPath = ROUTE_PATHS[target] || '/';
+      const nextPath = ROUTE_PATHS[target] ?? '/';
       const nextUrl = `${nextPath}${currentSearch}${anchorId ? `#${anchorId}` : ''}`;
       window.history.pushState({}, '', nextUrl);
       setRoute(target);
@@ -164,7 +158,6 @@ export default function App() {
     }
   };
 
-  // Supabase Auth Listener (wird für das geschützte Management-Cockpit genutzt)
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
@@ -183,7 +176,7 @@ export default function App() {
     await supabase.auth.signOut();
   };
 
-  // --- ÖFFENTLICHE ROUTEN UNTER SONAR-HUB.DE ---
+  // --- ÖFFENTLICHE UNTERSEITEN UNTER SONAR-HUB.DE ---
   if (route === 'home') {
     return <PublicHubHome onNavigate={navigateTo} />;
   }
@@ -235,17 +228,11 @@ export default function App() {
     );
   }
 
-  // Wenn eingeloggt -> Zeige Manager-Dashboard
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#0b0f19', color: '#f9fafb', padding: '2rem', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-      
-      {/* StyleSheet injizieren */}
       <style>{styleSheet}</style>
 
-      {/* Header mit SONAR Logo */}
       <header style={{ marginBottom: '3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: '800px', margin: '0 auto 3rem auto', flexWrap: 'wrap', gap: '1rem' }}>
-        
-        {/* LOGO BEREICH */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <span style={{ color: '#ec4899', fontSize: '2rem', fontWeight: '600', letterSpacing: '1px' }}>
             ((o))
@@ -255,7 +242,6 @@ export default function App() {
           </h1>
         </div>
 
-        {/* BEDIENELEMENTE (Zur Webseite / Zurück / Logout) */}
         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <button
             type="button"
@@ -312,7 +298,6 @@ export default function App() {
         </div>
       </header>
       
-      {/* DASHBOARD ANSICHT */}
       {activeView === 'dashboard' && (
         <main className="fade-in" style={{ 
           display: 'flex', 
@@ -321,8 +306,6 @@ export default function App() {
           maxWidth: '800px',
           margin: '0 auto'
         }}>
-          
-          {/* AUFGABEN KACHEL */}
           <div 
             className="hover-scale"
             onClick={() => setActiveView('tasks')}
@@ -348,7 +331,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* FINANZEN KACHEL */}
           <div 
             className="hover-scale"
             onClick={() => setActiveView('finance')}
@@ -374,7 +356,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* CHAT KACHEL */}
           <div 
             className="hover-scale"
             onClick={() => setActiveView('chat')}
@@ -399,11 +380,9 @@ export default function App() {
               </div>
             </div>
           </div>
-
         </main>
       )}
 
-      {/* DETAIL ANSICHTEN */}
       <div style={{ maxWidth: '800px', margin: '0 auto' }}>
         {activeView === 'tasks' && <TaskManager />}
         {activeView === 'finance' && <FinanceLedger />}
@@ -413,7 +392,6 @@ export default function App() {
           </div>
         )}
       </div>
-
     </div>
   );
 }
