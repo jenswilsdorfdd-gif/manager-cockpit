@@ -1,0 +1,435 @@
+import { useState, useEffect, useCallback } from 'react';
+import { supabase } from '../supabase';
+import { HQ_WORKSPACE_ID, useManagement } from '../lib/managementContext';
+
+interface SystemCheckLogRow {
+  id: string;
+  protocol_number: string;
+  trigger_mode: string;
+  triggered_by_email: string | null;
+  overall_status: string;
+  total_checks: number;
+  passed_checks: number;
+  warning_checks: number;
+  failed_checks: number;
+  auto_healed_count: number;
+  duration_ms: number;
+  summary_text: string;
+  checks_detail: unknown;
+  self_healing_actions: unknown;
+  alert_ticket_id: string | null;
+  legal_basis: string;
+  created_at: string;
+}
+
+interface TechAlertTicket {
+  id: string;
+  subject: string;
+  ticket_type: string;
+  status: string;
+  created_at: string;
+}
+
+interface AuditLogEntry {
+  id: string;
+  actor_email: string | null;
+  actor_name: string | null;
+  domain: string;
+  action: string;
+  summary: string;
+  created_at: string;
+}
+
+const ORGAN_REGISTRY = [
+  {
+    name: 'SONAR MANAGERCOCKPIT (Gehirn)',
+    role: 'Zentrale Steuerung, CRM, eigene ZUGFeRD-Buchhaltung, SaaS-Lizenzen & Technik-Leitwarte',
+    url: 'https://management.sonar-hub.de',
+    publicUrl: 'https://sonar-hub.de',
+    db: 'Geteilte Supabase-Instanz (Workspace-RLS + Actor-Audit)',
+    color: '#ec4899',
+  },
+  {
+    name: 'SONAR COCKPIT (Organ 1)',
+    role: 'Akten, Triage, 4-Stationen-War-Room, Cloud-Fax, Inbound-Mail & Kontingentampel',
+    url: 'https://cockpit.sonar-hub.de',
+    publicUrl: 'https://sonar-hub.de/cockpit',
+    db: 'Geteilte Supabase-Instanz (Mandanten-/User-RLS, Crons 06:30 & 07:00 Uhr)',
+    color: '#38bdf8',
+  },
+  {
+    name: 'SONAR FÖRDERCOCKPIT (Organ 2)',
+    role: '21-Stufen-BAFA-Workflow, Mandantenportal, KI-Berichte & externes Berater-SaaS',
+    url: 'https://foerder.sonar-hub.de',
+    publicUrl: 'https://sonar-hub.de/foerdercockpit',
+    db: 'Geteilte Supabase-Instanz (Strikte berater_tenant_id-Isolation)',
+    color: '#10b981',
+  },
+  {
+    name: 'EpicStay Partner-Workspace (Organ 3)',
+    role: 'Isolierter Partner-Workspace (Manu & Laura) mit Standard-1-Klick-Förderübergabe',
+    url: 'https://management.sonar-hub.de',
+    publicUrl: '',
+    db: 'Workspace-Container 000...002 (kein Zugriff auf HQ-Finanzen / Flügel B)',
+    color: '#f59e0b',
+  },
+  {
+    name: 'SONAR RADAR (Organ 4)',
+    role: 'Sprach- & Lernplattform (radar-nihongo) inkl. Live-Sprachsimulation',
+    url: '',
+    publicUrl: '',
+    db: 'Physisch getrennte, eigenständige RADAR-Supabase-Instanz',
+    color: '#a78bfa',
+  },
+];
+
+const techStyles = `
+  .tc-wrap { padding: 2rem; background: #111827; border-radius: 16px; min-height: 74vh; color: #f9fafb; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); border-top: 4px solid #10b981; }
+  .tc-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; }
+  .tc-tabs { display: flex; gap: 0.55rem; flex-wrap: wrap; margin: 1.2rem 0; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.85rem; }
+  .tc-tab { padding: 0.55rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.84rem; cursor: pointer; background: rgba(31,41,55,0.65); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); }
+  .tc-tab-active { background: #059669; color: #fff; border-color: #34d399; }
+  .tc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.8rem; margin: 1.2rem 0; }
+  .tc-kpi { padding: 0.9rem 1.05rem; border-radius: 12px; background: rgba(31,41,55,0.6); border: 1px solid rgba(255,255,255,0.08); }
+  .tc-btn { padding: 0.55rem 0.95rem; border-radius: 8px; font-weight: 600; font-size: 0.84rem; cursor: pointer; border: 1px solid rgba(255,255,255,0.14); background: #1f2937; color: #e5e7eb; }
+  .tc-btn-pri { background: #059669; color: #fff; border: none; font-weight: 700; }
+  .tc-chip { padding: 0.3rem 0.65rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; background: #111827; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14); text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; }
+  .tc-card { padding: 1rem 1.15rem; border-radius: 12px; background: #1f2937; border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 0.5rem; }
+  .tc-btn:focus-visible, .tc-chip:focus-visible, .tc-tab:focus-visible { outline: 2px solid #00E5FF !important; outline-offset: 2px !important; }
+`;
+
+function statusColor(status: string): string {
+  const s = String(status || '').toLowerCase();
+  if (s === 'ok' || s === 'healthy' || s === 'passed') return '#4ade80';
+  if (s.includes('warn')) return '#fbbf24';
+  return '#f43f5e';
+}
+
+function errMsg(err: unknown, fallback: string): string {
+  return err && typeof err === 'object' && 'message' in err
+    ? String((err as { message?: unknown }).message || fallback)
+    : fallback;
+}
+
+export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () => void }) {
+  const { isHqWorkspace, actorId, actorEmail, actorName } = useManagement();
+  const [subTab, setSubTab] = useState<'checkups' | 'organs' | 'radar_audit'>('checkups');
+  const [logs, setLogs] = useState<SystemCheckLogRow[]>([]);
+  const [techTickets, setTechTickets] = useState<TechAlertTicket[]>([]);
+  const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
+  const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [runningCheckup, setRunningCheckup] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const loadTechState = useCallback(async () => {
+    if (!isHqWorkspace) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const [logsRes, ticketsRes, auditRes] = await Promise.all([
+        supabase.from('system_check_logs').select('*').order('created_at', { ascending: false }).limit(25),
+        supabase
+          .from('support_tickets')
+          .select('id, subject, ticket_type, status, created_at')
+          .not('status', 'in', '("closed","resolved")')
+          .order('created_at', { ascending: false })
+          .limit(30),
+        supabase
+          .from('management_audit_log')
+          .select('id, actor_email, actor_name, domain, action, summary, created_at')
+          .eq('workspace_id', HQ_WORKSPACE_ID)
+          .order('created_at', { ascending: false })
+          .limit(40),
+      ]);
+
+      if (logsRes.error) throw logsRes.error;
+      setLogs((logsRes.data as SystemCheckLogRow[]) || []);
+
+      const openTickets = (ticketsRes.data as TechAlertTicket[]) || [];
+      setTechTickets(
+        openTickets.filter(
+          (t) =>
+            t.subject.toUpperCase().includes('SONAR-TECH') ||
+            t.ticket_type.toLowerCase().includes('tech') ||
+            t.ticket_type.toLowerCase().includes('system') ||
+            t.subject.toLowerCase().includes('reparatur')
+        )
+      );
+      setAuditEntries((auditRes.data as AuditLogEntry[]) || []);
+    } catch (err: unknown) {
+      setErrorMsg(errMsg(err, 'Technik-Protokolle konnten nicht geladen werden.'));
+    } finally {
+      setLoading(false);
+    }
+  }, [isHqWorkspace]);
+
+  useEffect(() => {
+    loadTechState();
+  }, [loadTechState]);
+
+  if (!isHqWorkspace) {
+    return (
+      <div className="fade-in tc-wrap">
+        <style>{techStyles}</style>
+        <h2 style={{ margin: 0, color: '#34d399' }}>🔒 Flügel B ist exklusiv für das SONAR HQ reserviert</h2>
+        <p style={{ color: '#9ca3af', marginTop: '0.75rem' }}>
+          System-Diagnose, Organ-Registry und KI-/Infrastruktur-Überwachung sind nur im HQ-Workspace sichtbar.
+        </p>
+      </div>
+    );
+  }
+
+  const handleRunManualCheckup = async () => {
+    setRunningCheckup(true);
+    setErrorMsg(null);
+    setFeedbackMsg(null);
+    try {
+      const { data, error } = await supabase.functions.invoke('sonar-system-checkup', {
+        body: { trigger_mode: 'manual_management_hq', requested_by: actorEmail },
+      });
+      if (error) throw error;
+
+      await supabase.from('management_audit_log').insert([
+        {
+          workspace_id: HQ_WORKSPACE_ID,
+          actor_id: actorId,
+          actor_email: actorEmail || null,
+          actor_name: actorName || null,
+          domain: 'tech',
+          action: 'run_system_checkup',
+          entity_type: 'system_check_log',
+          entity_id: data?.protocol_number || null,
+          summary: `Manueller 6-Säulen-Check-up aus der Technik-Leitwarte ausgeführt (${data?.overall_status || 'fertig'}).`,
+        },
+      ]);
+
+      setFeedbackMsg(
+        `✓ 6-Säulen-System-Check-up abgeschlossen${data?.protocol_number ? ` (Protokoll ${data.protocol_number})` : ''}.`
+      );
+      await loadTechState();
+      onDataChanged?.();
+    } catch (err: unknown) {
+      setErrorMsg(errMsg(err, 'Manueller System-Check-up fehlgeschlagen.'));
+    } finally {
+      setRunningCheckup(false);
+    }
+  };
+
+  const handlePromoteAlertToTask = async (ticket: TechAlertTicket) => {
+    const { error } = await supabase.from('tasks').insert([
+      {
+        workspace_id: HQ_WORKSPACE_ID,
+        title: `[TECH-ALARM] ${ticket.subject}`,
+        description: `Übernommen aus System-Warnung (${ticket.ticket_type}) vom ${new Date(ticket.created_at).toLocaleString('de-DE')}.`,
+        priority: 'critical',
+        status: 'open',
+        assigned_to: actorId,
+        source_organ: 'cockpit',
+        source_ref_id: ticket.id,
+        actor_id: actorId,
+        actor_email: actorEmail || null,
+      },
+    ]);
+    if (!error) {
+      setFeedbackMsg(`✓ Warnung "${ticket.subject}" als kritische Tech-Aufgabe angelegt.`);
+      onDataChanged?.();
+    }
+  };
+
+  const handleResolveTechTicket = async (ticket: TechAlertTicket) => {
+    const { error } = await supabase
+      .from('support_tickets')
+      .update({ status: 'resolved', unread_by_owner: false, updated_at: new Date().toISOString() })
+      .eq('id', ticket.id);
+    if (!error) {
+      setFeedbackMsg(`✓ Tech-Warnung "${ticket.subject}" als behoben quittiert.`);
+      await loadTechState();
+      onDataChanged?.();
+    }
+  };
+
+  const latest = logs[0] || null;
+  const totalAutoHealed = logs.reduce((s, l) => s + Number(l.auto_healed_count || 0), 0);
+
+  return (
+    <div className="fade-in tc-wrap">
+      <style>{techStyles}</style>
+
+      <div className="tc-between">
+        <div>
+          <h2 style={{ margin: 0, color: '#34d399', fontSize: '1.7rem' }}>
+            🛡️ Flügel B: Technische Leitwarte &amp; Organ-Überwachung
+          </h2>
+          <span style={{ fontSize: '0.8rem', color: '#9ca3af', fontFamily: 'monospace' }}>
+            Art. 32 Abs. 1 lit. d DSGVO Diagnose • Selbstheilungs-Protokolle • Organ-Registry • Actor-Audit
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+          <button type="button" className="tc-btn" onClick={loadTechState}>↻ Aktualisieren</button>
+          <button type="button" disabled={runningCheckup} className="tc-btn tc-btn-pri" onClick={handleRunManualCheckup}>
+            {runningCheckup ? '⏳ Prüft 6 Säulen...' : '⚡ 6-Säulen-Check-up jetzt starten'}
+          </button>
+        </div>
+      </div>
+
+      <div className="tc-kpis">
+        <div className="tc-kpi">
+          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Letzter Systemstatus</div>
+          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: latest ? statusColor(latest.overall_status) : '#9ca3af', marginTop: '0.2rem' }}>
+            {latest ? latest.overall_status.toUpperCase() : 'NOCH KEIN LOG'}
+          </div>
+        </div>
+        <div className="tc-kpi">
+          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Letzte Prüfbilanz</div>
+          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#38bdf8', marginTop: '0.2rem' }}>
+            {latest ? `${latest.passed_checks}/${latest.total_checks} OK` : '–'}
+          </div>
+        </div>
+        <div className="tc-kpi">
+          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Auto-Heilungen (letzte 25)</div>
+          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#a78bfa', marginTop: '0.2rem' }}>{totalAutoHealed} geheilt</div>
+        </div>
+        <div className="tc-kpi">
+          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Offene [SONAR-TECH]-Alarme</div>
+          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: techTickets.length > 0 ? '#f43f5e' : '#4ade80', marginTop: '0.2rem' }}>
+            {techTickets.length}
+          </div>
+        </div>
+      </div>
+
+      <div className="tc-tabs">
+        <button type="button" className={`tc-tab ${subTab === 'checkups' ? 'tc-tab-active' : ''}`} onClick={() => setSubTab('checkups')}>
+          🩺 Diagnose- &amp; Selbstheilungs-Logs ({logs.length})
+        </button>
+        <button type="button" className={`tc-tab ${subTab === 'organs' ? 'tc-tab-active' : ''}`} onClick={() => setSubTab('organs')}>
+          🌐 Standard-Organ-Registry ({ORGAN_REGISTRY.length})
+        </button>
+        <button type="button" className={`tc-tab ${subTab === 'radar_audit' ? 'tc-tab-active' : ''}`} onClick={() => setSubTab('radar_audit')}>
+          🤖 Tech-Mail / KI-Radar &amp; HQ-Audit ({auditEntries.length})
+        </button>
+      </div>
+
+      {feedbackMsg && (
+        <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', borderRadius: '10px', background: 'rgba(16,185,129,0.16)', border: '1px solid rgba(16,185,129,0.4)', color: '#6ee7b7', fontSize: '0.86rem' }}>
+          {feedbackMsg}
+        </div>
+      )}
+      {errorMsg && (
+        <div role="alert" style={{ marginBottom: '1rem', padding: '0.75rem 1rem', borderRadius: '10px', background: 'rgba(239,68,68,0.18)', border: '1px solid rgba(239,68,68,0.45)', color: '#fca5a5', fontSize: '0.86rem' }}>
+          {errorMsg}
+        </div>
+      )}
+
+      {techTickets.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1.2rem' }}>
+          {techTickets.map((t) => (
+            <div key={t.id} className="tc-card" style={{ borderLeft: '4px solid #f43f5e', background: 'rgba(244,63,94,0.1)' }}>
+              <div className="tc-between">
+                <div>
+                  <strong style={{ color: '#fda4af' }}>🚨 {t.subject}</strong>
+                  <div style={{ fontSize: '0.76rem', color: '#cbd5e1' }}>Gemeldet am {new Date(t.created_at).toLocaleString('de-DE')}</div>
+                </div>
+                <div style={{ display: 'flex', gap: '0.45rem' }}>
+                  <button type="button" className="tc-chip" onClick={() => handlePromoteAlertToTask(t)}>📋 +Tech-Aufgabe</button>
+                  <button type="button" className="tc-chip" style={{ color: '#86efac' }} onClick={() => handleResolveTechTicket(t)}>✓ Behoben</button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {loading ? (
+        <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af' }}>Lade Technik-Leitwarte...</div>
+      ) : subTab === 'checkups' ? (
+        logs.length === 0 ? (
+          <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af', background: 'rgba(31,41,55,0.4)', borderRadius: '12px' }}>
+            Noch keine Einträge in system_check_logs sichtbar.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {logs.map((log) => {
+              const isOpen = expandedLogId === log.id;
+              const col = statusColor(log.overall_status);
+              return (
+                <div key={log.id} className="tc-card" style={{ borderLeft: `4px solid ${col}` }}>
+                  <div className="tc-between">
+                    <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span style={{ fontFamily: 'monospace', fontSize: '0.8rem', fontWeight: 800, color: col }}>{log.protocol_number}</span>
+                      <span style={{ fontSize: '0.78rem', color: '#cbd5e1' }}>
+                        {new Date(log.created_at).toLocaleString('de-DE')} • Modus: {log.trigger_mode}
+                      </span>
+                      <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>({log.duration_ms} ms • Geheilt: {log.auto_healed_count})</span>
+                    </div>
+                    <button type="button" className="tc-chip" onClick={() => setExpandedLogId(isOpen ? null : log.id)}>
+                      {isOpen ? '▲ Details schließen' : '▼ Prüfdetails'}
+                    </button>
+                  </div>
+                  <div style={{ fontSize: '0.88rem', color: '#e2e8f0' }}>{log.summary_text}</div>
+                  {isOpen && (
+                    <pre style={{ margin: 0, padding: '0.85rem', borderRadius: '8px', background: '#0b0f19', color: '#a5f3fc', fontSize: '0.75rem', overflowX: 'auto' }}>
+                      {JSON.stringify({ checks: log.checks_detail, self_healing: log.self_healing_actions }, null, 2)}
+                    </pre>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )
+      ) : subTab === 'organs' ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '0.9rem' }}>
+          {ORGAN_REGISTRY.map((org) => (
+            <div key={org.name} className="tc-card" style={{ borderTop: `3px solid ${org.color}` }}>
+              <strong style={{ fontSize: '1rem', color: org.color }}>{org.name}</strong>
+              <div style={{ fontSize: '0.84rem', color: '#e2e8f0' }}>{org.role}</div>
+              <div style={{ fontSize: '0.76rem', color: '#9ca3af', fontFamily: 'monospace' }}>{org.db}</div>
+              <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
+                {org.url && <a href={org.url} target="_blank" rel="noopener noreferrer" className="tc-chip" style={{ color: '#6ee7b7' }}>↗ App öffnen</a>}
+                {org.publicUrl && <a href={org.publicUrl} target="_blank" rel="noopener noreferrer" className="tc-chip">↗ Produktseite</a>}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: '1.1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.85rem' }}>
+            <div className="tc-card" style={{ borderLeft: '4px solid #38bdf8' }}>
+              <strong style={{ color: '#7dd3fc' }}>📬 Gmail-Label „Technik“ (Stufe 5.7 – Andockpunkt bereit)</strong>
+              <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
+                Vorbereitet für gebündelte Tool-, Vercel-, GitHub-, Supabase- &amp; Systemmeldungen aus{' '}
+                <code>jenswilsdorfdd@gmail.com</code> (Aktivierung nach Abstimmung des Filterkreises in Stufe 5.7).
+              </div>
+            </div>
+            <div className="tc-card" style={{ borderLeft: '4px solid #c084fc' }}>
+              <strong style={{ color: '#d8b4fe' }}>🤖 KI-Update-Radar (Stufe 5.8 – Andockpunkt bereit)</strong>
+              <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
+                Überwacht in Stufe 5.8 Modell-Upgrades, Kontextfenster &amp; Deprecations (Anthropic Claude, Google Gemini, Groq) für unsere Edge Functions.
+              </div>
+            </div>
+          </div>
+
+          <h3 style={{ margin: '0.4rem 0 0 0', fontSize: '1rem', color: '#34d399' }}>
+            🕵️ HQ Actor-Audit-Stream (Transparenz Jens &amp; Nico)
+          </h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            {auditEntries.map((a) => (
+              <div key={a.id} className="tc-card" style={{ padding: '0.75rem 1rem' }}>
+                <div className="tc-between">
+                  <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>{a.summary}</span>
+                  <span style={{ fontSize: '0.74rem', color: '#9ca3af', fontFamily: 'monospace' }}>
+                    [{a.domain.toUpperCase()}] {a.actor_name || a.actor_email || 'System'} • {new Date(a.created_at).toLocaleString('de-DE')}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
