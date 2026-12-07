@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabase';
 import { HQ_WORKSPACE_ID, useManagement } from '../lib/managementContext';
 import AiUpdateRadarPanel from './AiUpdateRadarPanel';
+import SecurityDefensePanel from './SecurityDefensePanel';
 
 interface SystemCheckLogRow {
   id: string;
@@ -91,7 +92,8 @@ const techStyles = `
   .tc-tabs { display: flex; gap: 0.55rem; flex-wrap: wrap; margin: 1.2rem 0; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.85rem; }
   .tc-tab { padding: 0.55rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.84rem; cursor: pointer; background: rgba(31,41,55,0.65); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); }
   .tc-tab-active { background: #059669; color: #fff; border-color: #34d399; }
-  .tc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.8rem; margin: 1.2rem 0; }
+  .tc-tab-alert { background: rgba(153,27,27,0.55); color: #fecaca; border-color: #ef4444; }
+  .tc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.8rem; margin: 1.2rem 0; }
   .tc-kpi { padding: 0.9rem 1.05rem; border-radius: 12px; background: rgba(31,41,55,0.6); border: 1px solid rgba(255,255,255,0.08); }
   .tc-btn { padding: 0.55rem 0.95rem; border-radius: 8px; font-weight: 600; font-size: 0.84rem; cursor: pointer; border: 1px solid rgba(255,255,255,0.14); background: #1f2937; color: #e5e7eb; }
   .tc-btn-pri { background: #059669; color: #fff; border: none; font-weight: 700; }
@@ -115,11 +117,14 @@ function errMsg(err: unknown, fallback: string): string {
 
 export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () => void }) {
   const { isHqWorkspace, actorId, actorEmail, actorName } = useManagement();
-  const [subTab, setSubTab] = useState<'checkups' | 'organs' | 'radar_audit'>('checkups');
+  const [subTab, setSubTab] = useState<'checkups' | 'security' | 'organs' | 'radar_audit'>('checkups');
   const [logs, setLogs] = useState<SystemCheckLogRow[]>([]);
   const [techTickets, setTechTickets] = useState<TechAlertTicket[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
   const [openRadarCount, setOpenRadarCount] = useState<number>(0);
+  const [isDefconLocked, setIsDefconLocked] = useState<boolean>(false);
+  const [defconReason, setDefconReason] = useState<string | null>(null);
+  const [activeQuarantineCount, setActiveQuarantineCount] = useState<number>(0);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [runningCheckup, setRunningCheckup] = useState(false);
@@ -134,7 +139,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [logsRes, ticketsRes, auditRes, radarCountRes] = await Promise.all([
+      const [logsRes, ticketsRes, auditRes, radarCountRes, lockRes, quarCountRes] = await Promise.all([
         supabase.from('system_check_logs').select('*').order('created_at', { ascending: false }).limit(25),
         supabase
           .from('support_tickets')
@@ -152,6 +157,15 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
           .from('ai_update_radar_items')
           .select('id', { count: 'exact', head: true })
           .not('status', 'in', '("umgesetzt","ignoriert")'),
+        supabase
+          .from('sonar_security_lockdown_state')
+          .select('is_locked_down, reason')
+          .eq('id', 'global')
+          .maybeSingle(),
+        supabase
+          .from('sonar_tenant_quarantine')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_quarantined', true),
       ]);
 
       if (logsRes.error) throw logsRes.error;
@@ -169,6 +183,9 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       );
       setAuditEntries((auditRes.data as AuditLogEntry[]) || []);
       setOpenRadarCount(radarCountRes.error ? 0 : Number(radarCountRes.count || 0));
+      setIsDefconLocked(!lockRes.error && Boolean(lockRes.data?.is_locked_down));
+      setDefconReason(!lockRes.error && lockRes.data?.reason ? String(lockRes.data.reason) : null);
+      setActiveQuarantineCount(quarCountRes.error ? 0 : Number(quarCountRes.count || 0));
     } catch (err: unknown) {
       setErrorMsg(errMsg(err, 'Technik-Protokolle konnten nicht geladen werden.'));
     } finally {
@@ -186,7 +203,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
         <style>{techStyles}</style>
         <h2 style={{ margin: 0, color: '#34d399' }}>🔒 Flügel B ist exklusiv für das SONAR HQ reserviert</h2>
         <p style={{ color: '#9ca3af', marginTop: '0.75rem' }}>
-          System-Diagnose, Organ-Registry und KI-/Infrastruktur-Überwachung sind nur im HQ-Workspace sichtbar.
+          System-Diagnose, DEFCON-Notfallschalter, Organ-Registry und KI-/Infrastruktur-Überwachung sind nur im HQ-Workspace sichtbar.
         </p>
       </div>
     );
@@ -268,8 +285,31 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
   const totalAutoHealed = logs.reduce((s, l) => s + Number(l.auto_healed_count || 0), 0);
 
   return (
-    <div className="fade-in tc-wrap">
+    <div className="fade-in tc-wrap" style={isDefconLocked ? { borderTopColor: '#ef4444' } : undefined}>
       <style>{techStyles}</style>
+
+      {isDefconLocked && (
+        <div
+          role="alert"
+          className="tc-between"
+          style={{
+            marginBottom: '1.1rem',
+            padding: '0.85rem 1.1rem',
+            borderRadius: '10px',
+            background: 'rgba(185,28,28,0.38)',
+            border: '2px solid #ef4444',
+            color: '#fecaca',
+          }}
+        >
+          <div style={{ fontSize: '0.88rem' }}>
+            <strong>🚨 DEFCON LOCKDOWN AKTIV („HAUS IST DICHT“)</strong>
+            {defconReason ? ` – ${defconReason}` : ' – Alle externen Zugänge & Exporte sind eingefroren.'}
+          </div>
+          <button type="button" className="tc-chip" style={{ borderColor: '#fca5a5', color: '#ffffff' }} onClick={() => setSubTab('security')}>
+            🔓 Zum Notfall-Leitstand
+          </button>
+        </div>
+      )}
 
       <div className="tc-between">
         <div>
@@ -277,7 +317,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
             🛡️ Flügel B: Technische Leitwarte &amp; Organ-Überwachung
           </h2>
           <span style={{ fontSize: '0.8rem', color: '#9ca3af', fontFamily: 'monospace' }}>
-            Art. 32 Abs. 1 lit. d DSGVO Diagnose • Selbstheilungs-Protokolle • Organ-Registry • KI-Radar &amp; Actor-Audit
+            Art. 32 DSGVO Diagnose • DEFCON-Lockdown &amp; 2FA • Zero-Standing-Access • KI-Radar &amp; Actor-Audit
           </span>
         </div>
         <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
@@ -289,32 +329,39 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       </div>
 
       <div className="tc-kpis">
+        <div className="tc-kpi" style={isDefconLocked ? { borderColor: '#ef4444', background: 'rgba(153,27,27,0.3)' } : undefined}>
+          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Sicherheits-Status</div>
+          <div
+            style={{
+              fontSize: '1.28rem',
+              fontWeight: 800,
+              color: isDefconLocked ? '#f87171' : activeQuarantineCount > 0 ? '#fbbf24' : '#4ade80',
+              marginTop: '0.2rem',
+            }}
+          >
+            {isDefconLocked ? '🚨 HAUS DICHT' : activeQuarantineCount > 0 ? `🔒 ${activeQuarantineCount} Quarantäne` : '✓ NORMAL'}
+          </div>
+        </div>
         <div className="tc-kpi">
           <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Letzter Systemstatus</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: latest ? statusColor(latest.overall_status) : '#9ca3af', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: '1.28rem', fontWeight: 800, color: latest ? statusColor(latest.overall_status) : '#9ca3af', marginTop: '0.2rem' }}>
             {latest ? latest.overall_status.toUpperCase() : 'NOCH KEIN LOG'}
           </div>
         </div>
         <div className="tc-kpi">
           <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Letzte Prüfbilanz</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#38bdf8', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: '1.28rem', fontWeight: 800, color: '#38bdf8', marginTop: '0.2rem' }}>
             {latest ? `${latest.passed_checks}/${latest.total_checks} OK` : '–'}
           </div>
         </div>
         <div className="tc-kpi">
-          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Auto-Heilungen (letzte 25)</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#a78bfa', marginTop: '0.2rem' }}>{totalAutoHealed} geheilt</div>
+          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Auto-Heilungen (25)</div>
+          <div style={{ fontSize: '1.28rem', fontWeight: 800, color: '#a78bfa', marginTop: '0.2rem' }}>{totalAutoHealed} geheilt</div>
         </div>
         <div className="tc-kpi">
-          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Offene [SONAR-TECH]-Alarme</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: techTickets.length > 0 ? '#f43f5e' : '#4ade80', marginTop: '0.2rem' }}>
-            {techTickets.length}
-          </div>
-        </div>
-        <div className="tc-kpi">
-          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Offene KI-Radar-Hinweise</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: openRadarCount > 0 ? '#c084fc' : '#4ade80', marginTop: '0.2rem' }}>
-            {openRadarCount}
+          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>[SONAR-TECH] / KI-Radar</div>
+          <div style={{ fontSize: '1.28rem', fontWeight: 800, color: techTickets.length > 0 ? '#f43f5e' : openRadarCount > 0 ? '#c084fc' : '#4ade80', marginTop: '0.2rem' }}>
+            {techTickets.length} / {openRadarCount}
           </div>
         </div>
       </div>
@@ -322,6 +369,13 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       <div className="tc-tabs">
         <button type="button" className={`tc-tab ${subTab === 'checkups' ? 'tc-tab-active' : ''}`} onClick={() => setSubTab('checkups')}>
           🩺 Diagnose- &amp; Selbstheilungs-Logs ({logs.length})
+        </button>
+        <button
+          type="button"
+          className={`tc-tab ${subTab === 'security' ? 'tc-tab-active' : isDefconLocked ? 'tc-tab-alert' : ''}`}
+          onClick={() => setSubTab('security')}
+        >
+          🚨 Sicherheit, DEFCON &amp; 2FA{activeQuarantineCount > 0 ? ` (${activeQuarantineCount})` : ''}
         </button>
         <button type="button" className={`tc-tab ${subTab === 'organs' ? 'tc-tab-active' : ''}`} onClick={() => setSubTab('organs')}>
           🌐 Standard-Organ-Registry ({ORGAN_REGISTRY.length})
@@ -361,8 +415,20 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
         </div>
       )}
 
-      {loading ? (
+      {loading && subTab === 'checkups' ? (
         <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af' }}>Lade Technik-Leitwarte...</div>
+      ) : subTab === 'security' ? (
+        <SecurityDefensePanel
+          onDataChanged={() => {
+            loadTechState();
+            onDataChanged?.();
+          }}
+          onFeedback={(msg) => {
+            setErrorMsg(null);
+            setFeedbackMsg(msg);
+          }}
+          onError={(msg) => setErrorMsg(msg)}
+        />
       ) : subTab === 'checkups' ? (
         logs.length === 0 ? (
           <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af', background: 'rgba(31,41,55,0.4)', borderRadius: '12px' }}>
