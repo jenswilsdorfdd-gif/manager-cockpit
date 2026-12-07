@@ -1,1 +1,393 @@
+# .github/workflows/hetzner-offsite-backup.yml
+# TÄGLICHES, AES-256-VERSCHLÜSSELTES OFFSITE-BACKUP AUF HETZNER STORAGE BOX (DE) – STUFE 6.2b
+# - Sichert die gesamte geteilte Supabase-PostgreSQL-Datenbank (pg_dump) + alle Storage-Buckets
+# - Verschlüsselt DB-Dump und Storage-Archiv vor dem Upload symmetrisch mit AES-256 (GPG)
+# - Überträgt über SFTP (Hetzner Standard-Port 23) mit automatischer 30-Tage-Rotation
+# - Meldet Erfolg oder Fehler per Heartbeat direkt an public.record_offsite_backup_heartbeat (Flügel B)
 
+name: SONAR Hetzner Offsite Backup (DE)
+
+on:
+  schedule:
+    # Täglich 02:15 Uhr UTC (= 03:15 Uhr MEZ / 04:15 Uhr MESZ)
+    - cron: "15 2 * * *"
+  workflow_dispatch:
+    inputs:
+      backup_scope:
+        description: "Backup-Umfang"
+        required: true
+        default: "full_db_and_storage"
+        type: choice
+        options:
+          - full_db_and_storage
+          - db_only
+          - storage_only
+
+concurrency:
+  group: sonar-hetzner-offsite-backup
+  cancel-in-progress: false
+
+jobs:
+  offsite-backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      BACKUP_TARGET: hetzner_storage_box_de
+      RETENTION_DAYS: "30"
+
+    steps:
+      - name: Backup-Umgebung initialisieren
+        id: init
+        shell: bash
+        run: |
+          START_EPOCH=$(date +%s)
+          DATE_STAMP=$(TZ="Europe/Berlin" date +"%Y-%m-%d")
+          TS_STAMP=$(TZ="Europe/Berlin" date +"%Y-%m-%d_%H%M")
+          SCOPE="${{ inputs.backup_scope || 'full_db_and_storage' }}"
+          TRIGGERED_BY="github_actions_cron"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TRIGGERED_BY="github_actions_manual"
+          fi
+
+          mkdir -p /tmp/sonar-backup/work /tmp/sonar-backup/storage_raw /tmp/sonar-backup/out
+          chmod 700 /tmp/sonar-backup
+
+          {
+            echo "START_EPOCH=${START_EPOCH}"
+            echo "DATE_STAMP=${DATE_STAMP}"
+            echo "TS_STAMP=${TS_STAMP}"
+            echo "BACKUP_SCOPE=${SCOPE}"
+            echo "TRIGGERED_BY=${TRIGGERED_BY}"
+            echo "DB_DUMP_BYTES=0"
+            echo "STORAGE_FILES_SYNCED=0"
+            echo "STORAGE_BYTES=0"
+            echo "DB_SHA256="
+            echo "REMOTE_PATH=sonar-backups/${DATE_STAMP}"
+          } >> "$GITHUB_ENV"
+
+          echo "Initialisiert: Umfang=${SCOPE}, Datum=${DATE_STAMP}, Auslöser=${TRIGGERED_BY}"
+
+      - name: Pflicht-Secrets prüfen & GPG/SSH vorbereiten
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          HETZNER_STORAGE_HOST: ${{ secrets.HETZNER_STORAGE_HOST }}
+          HETZNER_STORAGE_USER: ${{ secrets.HETZNER_STORAGE_USER }}
+          HETZNER_STORAGE_SSH_KEY: ${{ secrets.HETZNER_STORAGE_SSH_KEY }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          MISSING=""
+          for VAR_NAME in SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY HETZNER_STORAGE_HOST HETZNER_STORAGE_USER HETZNER_STORAGE_SSH_KEY BACKUP_ENCRYPTION_PASSPHRASE; do
+            if [ -z "${!VAR_NAME:-}" ]; then
+              MISSING="${MISSING} ${VAR_NAME}"
+            fi
+          done
+          if [ "${BACKUP_SCOPE}" != "storage_only" ] && [ -z "${SUPABASE_DB_URL:-}" ]; then
+            MISSING="${MISSING} SUPABASE_DB_URL"
+          fi
+
+          if [ -n "${MISSING}" ]; then
+            MSG="Fehlende GitHub-Secrets für Hetzner-Backup:${MISSING}"
+            echo "${MSG}" > /tmp/sonar-backup/error.txt
+            echo "::error::${MSG}"
+            exit 1
+          fi
+
+          # Passphrase & SSH-Key ausschließlich in geschützte 0600-Dateien schreiben (nie in Logs/Prozessliste)
+          printf '%s' "${BACKUP_ENCRYPTION_PASSPHRASE}" > /tmp/sonar-backup/passphrase.key
+          chmod 600 /tmp/sonar-backup/passphrase.key
+
+          printf '%s\n' "${HETZNER_STORAGE_SSH_KEY}" > /tmp/sonar-backup/hetzner_id
+          chmod 600 /tmp/sonar-backup/hetzner_id
+
+      - name: PostgreSQL-17-Client installieren (für pg_dump)
+        if: env.BACKUP_SCOPE != 'storage_only'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gnupg2 curl ca-certificates lsb-release
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/keyrings/pgdg.gpg
+          echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Datenbank-Dump erstellen & AES-256 verschlüsseln
+        if: env.BACKUP_SCOPE != 'storage_only'
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          DUMP_RAW="/tmp/sonar-backup/work/sonar_db_${TS_STAMP}.dump"
+          DUMP_ENC="/tmp/sonar-backup/out/sonar_db_${DATE_STAMP}.dump.gpg"
+
+          if ! pg_dump "${SUPABASE_DB_URL}" \
+            --format=custom \
+            --compress=6 \
+            --no-owner \
+            --no-acl \
+            --file="${DUMP_RAW}" 2>/tmp/sonar-backup/pg_err.txt; then
+            MSG="pg_dump fehlgeschlagen: $(head -c 350 /tmp/sonar-backup/pg_err.txt)"
+            echo "${MSG}" > /tmp/sonar-backup/error.txt
+            echo "::error::${MSG}"
+            exit 1
+          fi
+
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file /tmp/sonar-backup/passphrase.key \
+            --symmetric --cipher-algo AES256 \
+            --output "${DUMP_ENC}" "${DUMP_RAW}"
+
+          rm -f "${DUMP_RAW}"
+
+          DB_BYTES=$(stat -c%s "${DUMP_ENC}")
+          DB_SHA=$(sha256sum "${DUMP_ENC}" | awk '{print $1}')
+          echo "DB_DUMP_BYTES=${DB_BYTES}" >> "$GITHUB_ENV"
+          echo "DB_SHA256=${DB_SHA}" >> "$GITHUB_ENV"
+          echo "Verschlüsselter DB-Dump erstellt: ${DB_BYTES} Bytes (SHA-256: ${DB_SHA:0:16}...)"
+
+      - name: Alle Supabase-Storage-Buckets spiegeln & AES-256 verschlüsseln
+        if: env.BACKUP_SCOPE != 'db_only'
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          node << 'NODE_EOF'
+          const fs = require("fs");
+          const path = require("path");
+
+          const supabaseUrl = process.env.SUPABASE_URL.replace(/\/+$/, "");
+          const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+          const outRoot = "/tmp/sonar-backup/storage_raw";
+          const authHeaders = {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+          };
+
+          async function listAllObjects(bucket, prefix = "") {
+            const files = [];
+            let offset = 0;
+            const limit = 1000;
+
+            while (true) {
+              const res = await fetch(`${supabaseUrl}/storage/v1/object/list/${encodeURIComponent(bucket)}`, {
+                method: "POST",
+                headers: { ...authHeaders, "Content-Type": "application/json" },
+                body: JSON.stringify({ prefix, limit, offset, sortBy: { column: "name", order: "asc" } }),
+              });
+              if (!res.ok) {
+                throw new Error(`Storage-List-Fehler (${bucket}/${prefix}): HTTP ${res.status}`);
+              }
+              const items = await res.json();
+              if (!Array.isArray(items) || items.length === 0) break;
+
+              for (const item of items) {
+                if (!item || !item.name || item.name === ".emptyFolderPlaceholder") continue;
+                const fullPath = prefix ? `${prefix}/${item.name}` : item.name;
+                if (item.id === null) {
+                  const nested = await listAllObjects(bucket, fullPath);
+                  files.push(...nested);
+                } else {
+                  files.push({ bucket, objectPath: fullPath });
+                }
+              }
+
+              if (items.length < limit) break;
+              offset += limit;
+            }
+            return files;
+          }
+
+          async function downloadFile(bucket, objectPath) {
+            const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
+            const url = `${supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${encodedPath}`;
+            const res = await fetch(url, { headers: authHeaders });
+            if (!res.ok) {
+              throw new Error(`Download fehlgeschlagen (${bucket}/${objectPath}): HTTP ${res.status}`);
+            }
+            const buf = Buffer.from(await res.arrayBuffer());
+            const localPath = path.join(outRoot, bucket, objectPath);
+            fs.mkdirSync(path.dirname(localPath), { recursive: true });
+            fs.writeFileSync(localPath, buf);
+            return buf.length;
+          }
+
+          (async () => {
+            const bRes = await fetch(`${supabaseUrl}/storage/v1/bucket`, { headers: authHeaders });
+            if (!bRes.ok) throw new Error(`Bucket-Liste fehlgeschlagen: HTTP ${bRes.status}`);
+            const buckets = await bRes.json();
+            const allTasks = [];
+
+            for (const b of buckets) {
+              if (!b || !b.name) continue;
+              const items = await listAllObjects(b.name, "");
+              allTasks.push(...items);
+            }
+
+            let downloadedCount = 0;
+            let totalBytes = 0;
+            let failedCount = 0;
+            let idx = 0;
+            const concurrency = 6;
+
+            async function worker() {
+              while (idx < allTasks.length) {
+                const current = allTasks[idx++];
+                try {
+                  totalBytes += await downloadFile(current.bucket, current.objectPath);
+                  downloadedCount++;
+                } catch (err) {
+                  failedCount++;
+                  console.warn("Warnung:", err.message);
+                }
+              }
+            }
+
+            await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, allTasks.length)) }, worker));
+            fs.writeFileSync(
+              "/tmp/sonar-backup/storage_stats.json",
+              JSON.stringify({ downloadedCount, totalBytes, failedCount, bucketCount: buckets.length })
+            );
+            console.log(`Storage-Sync: ${downloadedCount} Dateien aus ${buckets.length} Buckets (${totalBytes} Bytes, Fehler: ${failedCount})`);
+          })().catch((err) => {
+            fs.writeFileSync("/tmp/sonar-backup/error.txt", `Storage-Backup fehlgeschlagen: ${err.message}`);
+            console.error(err);
+            process.exit(1);
+          });
+          NODE_EOF
+
+          TAR_RAW="/tmp/sonar-backup/work/sonar_storage_${TS_STAMP}.tar.gz"
+          TAR_ENC="/tmp/sonar-backup/out/sonar_storage_${DATE_STAMP}.tar.gz.gpg"
+
+          tar -czf "${TAR_RAW}" -C /tmp/sonar-backup/storage_raw .
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file /tmp/sonar-backup/passphrase.key \
+            --symmetric --cipher-algo AES256 \
+            --output "${TAR_ENC}" "${TAR_RAW}"
+
+          rm -rf "${TAR_RAW}" /tmp/sonar-backup/storage_raw
+
+          FILES_CNT=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/sonar-backup/storage_stats.json','utf8')).downloadedCount)")
+          ENC_BYTES=$(stat -c%s "${TAR_ENC}")
+          echo "STORAGE_FILES_SYNCED=${FILES_CNT}" >> "$GITHUB_ENV"
+          echo "STORAGE_BYTES=${ENC_BYTES}" >> "$GITHUB_ENV"
+          echo "Verschlüsseltes Storage-Archiv erstellt: ${FILES_CNT} Dateien (${ENC_BYTES} Bytes)"
+
+      - name: Upload auf Hetzner Storage Box (SFTP Port 23) & 30-Tage-Rotation
+        shell: bash
+        env:
+          HETZNER_STORAGE_HOST: ${{ secrets.HETZNER_STORAGE_HOST }}
+          HETZNER_STORAGE_USER: ${{ secrets.HETZNER_STORAGE_USER }}
+          HETZNER_STORAGE_PORT: ${{ secrets.HETZNER_STORAGE_PORT || '23' }}
+        run: |
+          set -euo pipefail
+          SFTP_OPTS="-P ${HETZNER_STORAGE_PORT} -i /tmp/sonar-backup/hetzner_id -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=20"
+
+          # 1. Zielordner anlegen & verschlüsselte Dateien hochladen
+          {
+            echo "-mkdir sonar-backups"
+            echo "-mkdir sonar-backups/db"
+            echo "-mkdir sonar-backups/storage"
+            if [ -f "/tmp/sonar-backup/out/sonar_db_${DATE_STAMP}.dump.gpg" ]; then
+              echo "put /tmp/sonar-backup/out/sonar_db_${DATE_STAMP}.dump.gpg sonar-backups/db/sonar_db_${DATE_STAMP}.dump.gpg"
+            fi
+            if [ -f "/tmp/sonar-backup/out/sonar_storage_${DATE_STAMP}.tar.gz.gpg" ]; then
+              echo "put /tmp/sonar-backup/out/sonar_storage_${DATE_STAMP}.tar.gz.gpg sonar-backups/storage/sonar_storage_${DATE_STAMP}.tar.gz.gpg"
+            fi
+          } > /tmp/sonar-backup/upload.sftp
+
+          if ! sftp ${SFTP_OPTS} -b /tmp/sonar-backup/upload.sftp "${HETZNER_STORAGE_USER}@${HETZNER_STORAGE_HOST}" 2>/tmp/sonar-backup/sftp_err.txt; then
+            MSG="Hetzner-SFTP-Upload fehlgeschlagen: $(head -c 350 /tmp/sonar-backup/sftp_err.txt)"
+            echo "${MSG}" > /tmp/sonar-backup/error.txt
+            echo "::error::${MSG}"
+            exit 1
+          fi
+
+          # 2. 30-Tage-Rotation (SFTP-kompatibel auch für Hetzner Sub-Accounts ohne volle Shell)
+          printf '%s\n' "ls -1 sonar-backups/db" "ls -1 sonar-backups/storage" > /tmp/sonar-backup/list.sftp
+          sftp ${SFTP_OPTS} -b /tmp/sonar-backup/list.sftp "${HETZNER_STORAGE_USER}@${HETZNER_STORAGE_HOST}" > /tmp/sonar-backup/remote_list.txt 2>/dev/null || true
+
+          node << 'ROTATE_EOF'
+          const fs = require("fs");
+          const retentionDays = Number(process.env.RETENTION_DAYS || 30);
+          const cutoffMs = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+          const raw = fs.existsSync("/tmp/sonar-backup/remote_list.txt")
+            ? fs.readFileSync("/tmp/sonar-backup/remote_list.txt", "utf8")
+            : "";
+
+          const deleteCmds = [];
+          for (const line of raw.split(/\r?\n/)) {
+            const clean = line.trim();
+            if (!clean.startsWith("sonar-backups/")) continue;
+            const m = clean.match(/(\d{4}-\d{2}-\d{2})\.(?:dump|tar\.gz)\.gpg$/);
+            if (!m) continue;
+            const fileDateMs = Date.parse(`${m[1]}T00:00:00Z`);
+            if (Number.isFinite(fileDateMs) && fileDateMs < cutoffMs) {
+              deleteCmds.push(`-rm ${clean}`);
+            }
+          }
+          fs.writeFileSync("/tmp/sonar-backup/rotate.sftp", deleteCmds.join("\n") + "\n");
+          console.log(`30-Tage-Rotation: ${deleteCmds.length} veraltete Backup-Datei(en) vorgemerkt.`);
+          ROTATE_EOF
+
+          if [ -s /tmp/sonar-backup/rotate.sftp ]; then
+            sftp ${SFTP_OPTS} -b /tmp/sonar-backup/rotate.sftp "${HETZNER_STORAGE_USER}@${HETZNER_STORAGE_HOST}" || true
+          fi
+
+          echo "REMOTE_PATH=sonar-backups/db/sonar_db_${DATE_STAMP}.dump.gpg" >> "$GITHUB_ENV"
+
+      - name: Abschluss-Heartbeat an Supabase (sonar_backup_logs) melden
+        if: always()
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          END_EPOCH=$(date +%s)
+          DURATION=$(( END_EPOCH - ${START_EPOCH:-$END_EPOCH} ))
+          STATUS="success"
+          ERR_MSG=""
+
+          if [ "${JOB_STATUS}" != "success" ]; then
+            STATUS="failed"
+            if [ -f /tmp/sonar-backup/error.txt ]; then
+              ERR_MSG=$(cat /tmp/sonar-backup/error.txt)
+            else
+              ERR_MSG="GitHub-Actions-Backup fehlgeschlagen (Status: ${JOB_STATUS})."
+            fi
+          fi
+
+          if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            PAYLOAD=$(node -e "
+              console.log(JSON.stringify({
+                p_status: process.argv[1],
+                p_backup_target: process.env.BACKUP_TARGET || 'hetzner_storage_box_de',
+                p_backup_scope: process.env.BACKUP_SCOPE || 'full_db_and_storage',
+                p_db_dump_bytes: Number(process.env.DB_DUMP_BYTES || 0),
+                p_storage_files_synced: Number(process.env.STORAGE_FILES_SYNCED || 0),
+                p_storage_bytes: Number(process.env.STORAGE_BYTES || 0),
+                p_duration_seconds: Number(process.argv[2] || 0),
+                p_remote_path: process.env.REMOTE_PATH || null,
+                p_sha256_checksum: process.env.DB_SHA256 || null,
+                p_error_message: process.argv[3] || null,
+                p_triggered_by: process.env.TRIGGERED_BY || 'github_actions_cron'
+              }));
+            " "${STATUS}" "${DURATION}" "${ERR_MSG}")
+
+            curl -fsS -X POST "${SUPABASE_URL}/rest/v1/rpc/record_offsite_backup_heartbeat" \
+              -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+              -H "Content-Type: application/json" \
+              -d "${PAYLOAD}" || echo "::warning::Backup-Heartbeat konnte nicht an Supabase gemeldet werden."
+          fi
+
+          # Sensible temporäre Schlüsseldateien sofort bereinigen
+          rm -rf /tmp/sonar-backup
