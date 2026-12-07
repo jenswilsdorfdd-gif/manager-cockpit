@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabase';
 import { HQ_WORKSPACE_ID, useManagement } from '../lib/managementContext';
+import AiUpdateRadarPanel from './AiUpdateRadarPanel';
 
 interface SystemCheckLogRow {
   id: string;
@@ -18,6 +19,7 @@ interface SystemCheckLogRow {
   checks_detail: unknown;
   self_healing_actions: unknown;
   alert_ticket_id: string | null;
+  alert_task_id?: string | null;
   legal_basis: string;
   created_at: string;
 }
@@ -117,6 +119,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
   const [logs, setLogs] = useState<SystemCheckLogRow[]>([]);
   const [techTickets, setTechTickets] = useState<TechAlertTicket[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
+  const [openRadarCount, setOpenRadarCount] = useState<number>(0);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [runningCheckup, setRunningCheckup] = useState(false);
@@ -131,7 +134,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [logsRes, ticketsRes, auditRes] = await Promise.all([
+      const [logsRes, ticketsRes, auditRes, radarCountRes] = await Promise.all([
         supabase.from('system_check_logs').select('*').order('created_at', { ascending: false }).limit(25),
         supabase
           .from('support_tickets')
@@ -145,6 +148,10 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
           .eq('workspace_id', HQ_WORKSPACE_ID)
           .order('created_at', { ascending: false })
           .limit(40),
+        supabase
+          .from('ai_update_radar_items')
+          .select('id', { count: 'exact', head: true })
+          .not('status', 'in', '("umgesetzt","ignoriert")'),
       ]);
 
       if (logsRes.error) throw logsRes.error;
@@ -161,6 +168,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
         )
       );
       setAuditEntries((auditRes.data as AuditLogEntry[]) || []);
+      setOpenRadarCount(radarCountRes.error ? 0 : Number(radarCountRes.count || 0));
     } catch (err: unknown) {
       setErrorMsg(errMsg(err, 'Technik-Protokolle konnten nicht geladen werden.'));
     } finally {
@@ -194,6 +202,9 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       });
       if (error) throw error;
 
+      const protoNum = data?.protocol_number || data?.protocol?.protocol_number || null;
+      const protoStatus = data?.overall_status || data?.protocol?.overall_status || 'fertig';
+
       await supabase.from('management_audit_log').insert([
         {
           workspace_id: HQ_WORKSPACE_ID,
@@ -203,13 +214,13 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
           domain: 'tech',
           action: 'run_system_checkup',
           entity_type: 'system_check_log',
-          entity_id: data?.protocol_number || null,
-          summary: `Manueller 6-Säulen-Check-up aus der Technik-Leitwarte ausgeführt (${data?.overall_status || 'fertig'}).`,
+          entity_id: protoNum,
+          summary: `Manueller 6-Säulen-Check-up aus der Technik-Leitwarte ausgeführt (${protoStatus}).`,
         },
       ]);
 
       setFeedbackMsg(
-        `✓ 6-Säulen-System-Check-up abgeschlossen${data?.protocol_number ? ` (Protokoll ${data.protocol_number})` : ''}.`
+        `✓ 6-Säulen-System-Check-up abgeschlossen${protoNum ? ` (Protokoll ${protoNum})` : ''}.`
       );
       await loadTechState();
       onDataChanged?.();
@@ -266,7 +277,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
             🛡️ Flügel B: Technische Leitwarte &amp; Organ-Überwachung
           </h2>
           <span style={{ fontSize: '0.8rem', color: '#9ca3af', fontFamily: 'monospace' }}>
-            Art. 32 Abs. 1 lit. d DSGVO Diagnose • Selbstheilungs-Protokolle • Organ-Registry • Actor-Audit
+            Art. 32 Abs. 1 lit. d DSGVO Diagnose • Selbstheilungs-Protokolle • Organ-Registry • KI-Radar &amp; Actor-Audit
           </span>
         </div>
         <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
@@ -300,6 +311,12 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
             {techTickets.length}
           </div>
         </div>
+        <div className="tc-kpi">
+          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Offene KI-Radar-Hinweise</div>
+          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: openRadarCount > 0 ? '#c084fc' : '#4ade80', marginTop: '0.2rem' }}>
+            {openRadarCount}
+          </div>
+        </div>
       </div>
 
       <div className="tc-tabs">
@@ -310,7 +327,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
           🌐 Standard-Organ-Registry ({ORGAN_REGISTRY.length})
         </button>
         <button type="button" className={`tc-tab ${subTab === 'radar_audit' ? 'tc-tab-active' : ''}`} onClick={() => setSubTab('radar_audit')}>
-          🤖 Tech-Mail / KI-Radar &amp; HQ-Audit ({auditEntries.length})
+          🤖 Tech-Mail / KI-Radar ({openRadarCount}) &amp; HQ-Audit ({auditEntries.length})
         </button>
       </div>
 
@@ -365,6 +382,11 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
                         {new Date(log.created_at).toLocaleString('de-DE')} • Modus: {log.trigger_mode}
                       </span>
                       <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>({log.duration_ms} ms • Geheilt: {log.auto_healed_count})</span>
+                      {log.alert_task_id && (
+                        <span style={{ padding: '0.12rem 0.5rem', borderRadius: '5px', background: 'rgba(56,189,248,0.16)', color: '#7dd3fc', fontSize: '0.72rem', fontWeight: 700 }}>
+                          ✓ Auto-Task im HQ
+                        </span>
+                      )}
                     </div>
                     <button type="button" className="tc-chip" onClick={() => setExpandedLogId(isOpen ? null : log.id)}>
                       {isOpen ? '▲ Details schließen' : '▼ Prüfdetails'}
@@ -396,22 +418,18 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
           ))}
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: '1.1rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.85rem' }}>
-            <div className="tc-card" style={{ borderLeft: '4px solid #38bdf8' }}>
-              <strong style={{ color: '#7dd3fc' }}>📬 Gmail-Label „Technik“ (Stufe 5.7 – Andockpunkt bereit)</strong>
-              <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
-                Vorbereitet für gebündelte Tool-, Vercel-, GitHub-, Supabase- &amp; Systemmeldungen aus{' '}
-                <code>jenswilsdorfdd@gmail.com</code> (Aktivierung nach Abstimmung des Filterkreises in Stufe 5.7).
-              </div>
-            </div>
-            <div className="tc-card" style={{ borderLeft: '4px solid #c084fc' }}>
-              <strong style={{ color: '#d8b4fe' }}>🤖 KI-Update-Radar (Stufe 5.8 – Andockpunkt bereit)</strong>
-              <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
-                Überwacht in Stufe 5.8 Modell-Upgrades, Kontextfenster &amp; Deprecations (Anthropic Claude, Google Gemini, Groq) für unsere Edge Functions.
-              </div>
-            </div>
-          </div>
+        <div style={{ display: 'grid', gap: '1.2rem' }}>
+          <AiUpdateRadarPanel
+            onDataChanged={() => {
+              loadTechState();
+              onDataChanged?.();
+            }}
+            onFeedback={(msg) => {
+              setErrorMsg(null);
+              setFeedbackMsg(msg);
+            }}
+            onError={(msg) => setErrorMsg(msg)}
+          />
 
           <h3 style={{ margin: '0.4rem 0 0 0', fontSize: '1rem', color: '#34d399' }}>
             🕵️ HQ Actor-Audit-Stream (Transparenz Jens &amp; Nico)
