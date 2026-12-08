@@ -65,6 +65,7 @@ export interface ManagementTransaction {
   reference_code: string | null;
   source_organ: string | null;
   source_ref_id?: string | null;
+  bank_tx_hash?: string | null;
   document_url: string | null;
   created_at: string | null;
 }
