@@ -51,7 +51,9 @@ interface DeploymentRow {
   service_key: string;
   organ_name: string;
   service_type: string;
+  repo_name?: string | null;
   live_url: string | null;
+  standby_url?: string | null;
   expected_commit_sha: string | null;
   last_deployed_sha: string | null;
   last_checked_at: string | null;
@@ -78,14 +80,25 @@ function extractErr(err: unknown, fallback: string): string {
     : fallback;
 }
 
+function safeBuildMetaUrl(liveUrl: string | null): string | null {
+  if (!liveUrl) return null;
+  try {
+    const parsed = new URL(liveUrl);
+    return `${parsed.origin}/build-meta.json`;
+  } catch {
+    return null;
+  }
+}
+
 async function computeDeviceHash(): Promise<string> {
   let seed = '';
   try {
     seed = localStorage.getItem('sonar_device_id_v1') || '';
     if (!seed) {
-      seed = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      seed =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       localStorage.setItem('sonar_device_id_v1', seed);
     }
   } catch {
@@ -101,11 +114,17 @@ async function computeDeviceHash(): Promise<string> {
   return `dev_${seed.replace(/[^a-zA-Z0-9]/g, '')}_fallback123456`;
 }
 
-function driftBadge(status: string): { color: string; label: string } {
-  if (status === 'synced') return { color: '#4ade80', label: 'SYNCHRON' };
-  if (status === 'drift_detected') return { color: '#f59e0b', label: 'DRIFT ERKANNT' };
-  if (status === 'unreachable') return { color: '#f43f5e', label: 'NICHT ERREICHBAR' };
-  return { color: '#94a3b8', label: 'PRÜFUNG AUSSTEHEND' };
+function driftBadge(status: string): { color: string; border: string; label: string } {
+  if (status === 'synced') {
+    return { color: '#4ade80', border: 'rgba(255,255,255,0.07)', label: 'SYNCHRON' };
+  }
+  if (status === 'drift_detected') {
+    return { color: '#fbbf24', border: 'rgba(245,158,11,0.55)', label: 'DRIFT ERKANNT' };
+  }
+  if (status === 'unreachable') {
+    return { color: '#f43f5e', border: 'rgba(244,63,94,0.65)', label: 'NICHT ERREICHBAR' };
+  }
+  return { color: '#94a3b8', border: 'rgba(255,255,255,0.07)', label: 'PRÜFUNG AUSSTEHEND' };
 }
 
 export default function SecurityDefensePanel({
@@ -147,9 +166,15 @@ export default function SecurityDefensePanel({
     }
     setLoading(true);
     try {
-      const [snapRes, mfaRes] = await Promise.all([
+      const [snapRes, mfaRes, regRes] = await Promise.all([
         supabase.rpc('hq_get_security_defense_snapshot'),
         supabase.auth.mfa.listFactors(),
+        supabase
+          .from('sonar_deployment_registry')
+          .select('*')
+          .eq('is_active', true)
+          .order('service_type', { ascending: false })
+          .order('service_key', { ascending: true }),
       ]);
       if (snapRes.error) throw snapRes.error;
       const snap = (snapRes.data || {}) as Record<string, unknown>;
@@ -157,7 +182,13 @@ export default function SecurityDefensePanel({
       setQuarantines(Array.isArray(snap.quarantines) ? (snap.quarantines as QuarantineRow[]) : []);
       setGrants(Array.isArray(snap.support_grants) ? (snap.support_grants as SupportGrantRow[]) : []);
       setEvents(Array.isArray(snap.security_events) ? (snap.security_events as SecurityEventRow[]) : []);
-      setDeployments(Array.isArray(snap.deployments) ? (snap.deployments as DeploymentRow[]) : []);
+
+      if (!regRes.error && Array.isArray(regRes.data) && regRes.data.length > 0) {
+        setDeployments(regRes.data as DeploymentRow[]);
+      } else {
+        setDeployments(Array.isArray(snap.deployments) ? (snap.deployments as DeploymentRow[]) : []);
+      }
+
       if (!mfaRes.error && mfaRes.data?.totp) {
         setMfaFactors(mfaRes.data.totp as MfaFactorItem[]);
       }
@@ -186,6 +217,30 @@ export default function SecurityDefensePanel({
       onDataChanged?.();
     } catch (err: unknown) {
       notifyErr(extractErr(err, `Sicherheits-Aktion (${action}) fehlgeschlagen.`));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleAcknowledgeDeploy = async (serviceKey: string | null, allEdges: boolean) => {
+    const actionKey = allEdges ? 'ack_all_edges' : `ack_${serviceKey || ''}`;
+    setBusyAction(actionKey);
+    try {
+      const { data, error } = await supabase.rpc('hq_acknowledge_deployment_sync', {
+        p_service_key: serviceKey,
+        p_acknowledge_all_edges: allEdges,
+      });
+      if (error) throw error;
+      const count = Number((data as { updated_count?: number } | null)?.updated_count || 0);
+      notifyOk(
+        allEdges
+          ? `✓ Alle erreichbaren Supabase-Edge-Functions als synchron quittiert (${count} Dienste).`
+          : `✓ Supabase-Deployment für ${serviceKey} als synchron quittiert.`
+      );
+      await loadSnapshot();
+      onDataChanged?.();
+    } catch (err: unknown) {
+      notifyErr(extractErr(err, 'Deployment-Quittierung fehlgeschlagen.'));
     } finally {
       setBusyAction(null);
     }
@@ -224,7 +279,9 @@ export default function SecurityDefensePanel({
       setEnrollSecret(data?.totp?.secret || null);
       setTotpCode('');
     } catch (err: unknown) {
-      notifyErr(extractErr(err, '2FA-Einrichtung konnte nicht gestartet werden (ist TOTP in Supabase Auth aktiviert?).'));
+      notifyErr(
+        extractErr(err, '2FA-Einrichtung konnte nicht gestartet werden (ist TOTP in Supabase Auth aktiviert?).')
+      );
     } finally {
       setBusyAction(null);
     }
@@ -332,6 +389,10 @@ export default function SecurityDefensePanel({
   const isLocked = Boolean(lockdown.is_locked_down);
   const verifiedTotp = mfaFactors.filter((f) => f.status === 'verified');
   const activeGrants = grants.filter((g) => g.is_active && !g.revoked_at && new Date(g.expires_at) > new Date());
+  const driftedEdgeCount = deployments.filter(
+    (d) => d.service_type === 'edge_function' && d.drift_status === 'drift_detected'
+  ).length;
+  const hasEdgeServices = deployments.some((d) => d.service_type === 'edge_function');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
@@ -384,7 +445,11 @@ export default function SecurityDefensePanel({
             type="text"
             value={lockReason}
             onChange={(e) => setLockReason(e.target.value)}
-            placeholder={isLocked ? 'Entwarnungs-Notiz (optional)...' : 'Grund für Notfallverschluss (z. B. Verdächtige Aktivität)...'}
+            placeholder={
+              isLocked
+                ? 'Entwarnungs-Notiz (optional)...'
+                : 'Grund für Notfallverschluss (z. B. Verdächtige Aktivität)...'
+            }
             style={{
               flex: '1 1 240px',
               padding: '0.5rem 0.75rem',
@@ -460,7 +525,11 @@ export default function SecurityDefensePanel({
           </div>
 
           {verifiedTotp.map((f) => (
-            <div key={f.id} className="tc-between" style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', background: '#111827', fontSize: '0.78rem' }}>
+            <div
+              key={f.id}
+              className="tc-between"
+              style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', background: '#111827', fontSize: '0.78rem' }}
+            >
               <span>✓ {f.friendly_name || 'Authenticator-App'} (aktiv)</span>
               <button type="button" className="tc-chip" style={{ color: '#fca5a5' }} onClick={() => handleUnenrollFactor(f.id)}>
                 Entfernen
@@ -469,12 +538,27 @@ export default function SecurityDefensePanel({
           ))}
 
           {enrollQrSrc && enrollFactorId ? (
-            <form onSubmit={handleVerifyMfaEnroll} style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', padding: '0.75rem', borderRadius: '10px', background: '#0b0f19', border: '1px solid #38bdf8' }}>
+            <form
+              onSubmit={handleVerifyMfaEnroll}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.6rem',
+                padding: '0.75rem',
+                borderRadius: '10px',
+                background: '#0b0f19',
+                border: '1px solid #38bdf8',
+              }}
+            >
               <div style={{ fontSize: '0.78rem', color: '#e2e8f0' }}>
                 1. QR-Code mit deiner Authenticator-App scannen (oder Code manuell eingeben):
               </div>
               <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <img src={enrollQrSrc} alt="2FA QR-Code" style={{ width: '132px', height: '132px', background: '#fff', padding: '6px', borderRadius: '8px' }} />
+                <img
+                  src={enrollQrSrc}
+                  alt="2FA QR-Code"
+                  style={{ width: '132px', height: '132px', background: '#fff', padding: '6px', borderRadius: '8px' }}
+                />
                 {enrollSecret && (
                   <code style={{ fontSize: '0.72rem', color: '#a5f3fc', wordBreak: 'break-all', flex: '1 1 140px' }}>
                     {enrollSecret}
@@ -490,12 +574,28 @@ export default function SecurityDefensePanel({
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
                   placeholder="6-stelliger Code"
-                  style={{ flex: 1, padding: '0.48rem 0.7rem', borderRadius: '8px', background: '#111827', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', fontSize: '0.85rem', letterSpacing: '0.15em' }}
+                  style={{
+                    flex: 1,
+                    padding: '0.48rem 0.7rem',
+                    borderRadius: '8px',
+                    background: '#111827',
+                    color: '#fff',
+                    border: '1px solid rgba(255,255,255,0.2)',
+                    fontSize: '0.85rem',
+                    letterSpacing: '0.15em',
+                  }}
                 />
                 <button type="submit" disabled={busyAction !== null} className="tc-btn tc-btn-pri">
                   Bestätigen
                 </button>
-                <button type="button" className="tc-chip" onClick={() => { setEnrollFactorId(null); setEnrollQrSrc(null); }}>
+                <button
+                  type="button"
+                  className="tc-chip"
+                  onClick={() => {
+                    setEnrollFactorId(null);
+                    setEnrollQrSrc(null);
+                  }}
+                >
                   ✕
                 </button>
               </div>
@@ -508,7 +608,13 @@ export default function SecurityDefensePanel({
               <button type="button" disabled={busyAction !== null} className="tc-chip" onClick={handleTrustCurrentDevice}>
                 💻 Gerät 30 Tage vertrauen
               </button>
-              <button type="button" disabled={busyAction !== null} className="tc-chip" style={{ color: '#fca5a5' }} onClick={handleRevokeDevices}>
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                className="tc-chip"
+                style={{ color: '#fca5a5' }}
+                onClick={handleRevokeDevices}
+              >
                 Alle Geräte widerrufen
               </button>
             </div>
@@ -527,20 +633,38 @@ export default function SecurityDefensePanel({
             § 203 StGB / DSGVO-Schutz: Einblick in Kunden-Akten nur bei aktivem, vom Mandanten geschaltetem 60-Minuten-Zeitfenster.
           </div>
           {activeGrants.length === 0 ? (
-            <div style={{ fontSize: '0.78rem', color: '#9ca3af', padding: '0.6rem', borderRadius: '8px', background: '#111827' }}>
+            <div
+              style={{
+                fontSize: '0.78rem',
+                color: '#9ca3af',
+                padding: '0.6rem',
+                borderRadius: '8px',
+                background: '#111827',
+              }}
+            >
               Aktuell hat kein Mandant eine Support-Freigabe geöffnet (Zero-Access aktiv).
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
               {activeGrants.map((g) => (
-                <div key={g.id} className="tc-between" style={{ padding: '0.5rem 0.65rem', borderRadius: '8px', background: '#111827', fontSize: '0.78rem' }}>
+                <div
+                  key={g.id}
+                  className="tc-between"
+                  style={{ padding: '0.5rem 0.65rem', borderRadius: '8px', background: '#111827', fontSize: '0.78rem' }}
+                >
                   <div>
                     <strong style={{ color: '#e9d5ff' }}>{g.grantor_email || g.grantor_user_id}</strong> ({g.organ})
                     <div style={{ fontSize: '0.72rem', color: '#9ca3af' }}>
                       Läuft ab: {new Date(g.expires_at).toLocaleTimeString('de-DE')} Uhr • Zugriffe: {g.access_count}
                     </div>
                   </div>
-                  <button type="button" disabled={busyAction !== null} className="tc-chip" style={{ color: '#86efac' }} onClick={() => handleLogSupportAccess(g)}>
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    className="tc-chip"
+                    style={{ color: '#86efac' }}
+                    onClick={() => handleLogSupportAccess(g)}
+                  >
                     👁️ Einblick protokollieren
                   </button>
                 </div>
@@ -560,12 +684,27 @@ export default function SecurityDefensePanel({
             value={quarEmail}
             onChange={(e) => setQuarEmail(e.target.value)}
             placeholder="E-Mail des Mandanten..."
-            style={{ flex: '1 1 200px', padding: '0.48rem 0.7rem', borderRadius: '8px', background: '#0b0f19', color: '#fff', border: '1px solid rgba(255,255,255,0.16)', fontSize: '0.82rem' }}
+            style={{
+              flex: '1 1 200px',
+              padding: '0.48rem 0.7rem',
+              borderRadius: '8px',
+              background: '#0b0f19',
+              color: '#fff',
+              border: '1px solid rgba(255,255,255,0.16)',
+              fontSize: '0.82rem',
+            }}
           />
           <select
             value={quarType}
             onChange={(e) => setQuarType(e.target.value)}
-            style={{ padding: '0.48rem 0.65rem', borderRadius: '8px', background: '#0b0f19', color: '#fff', border: '1px solid rgba(255,255,255,0.16)', fontSize: '0.82rem' }}
+            style={{
+              padding: '0.48rem 0.65rem',
+              borderRadius: '8px',
+              background: '#0b0f19',
+              color: '#fff',
+              border: '1px solid rgba(255,255,255,0.16)',
+              fontSize: '0.82rem',
+            }}
           >
             <option value="manual">Manuelle Sperre</option>
             <option value="mass_export">Massenexport-Verdacht</option>
@@ -577,9 +716,22 @@ export default function SecurityDefensePanel({
             value={quarReason}
             onChange={(e) => setQuarReason(e.target.value)}
             placeholder="Kurzer Grund..."
-            style={{ flex: '1 1 180px', padding: '0.48rem 0.7rem', borderRadius: '8px', background: '#0b0f19', color: '#fff', border: '1px solid rgba(255,255,255,0.16)', fontSize: '0.82rem' }}
+            style={{
+              flex: '1 1 180px',
+              padding: '0.48rem 0.7rem',
+              borderRadius: '8px',
+              background: '#0b0f19',
+              color: '#fff',
+              border: '1px solid rgba(255,255,255,0.16)',
+              fontSize: '0.82rem',
+            }}
           />
-          <button type="submit" disabled={busyAction !== null} className="tc-chip" style={{ borderColor: '#f59e0b', color: '#fcd34d', fontWeight: 700 }}>
+          <button
+            type="submit"
+            disabled={busyAction !== null}
+            className="tc-chip"
+            style={{ borderColor: '#f59e0b', color: '#fcd34d', fontWeight: 700 }}
+          >
             🔒 Isolieren
           </button>
         </form>
@@ -587,7 +739,11 @@ export default function SecurityDefensePanel({
         {quarantines.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.3rem' }}>
             {quarantines.slice(0, 8).map((q) => (
-              <div key={q.id} className="tc-between" style={{ padding: '0.5rem 0.7rem', borderRadius: '8px', background: '#111827', fontSize: '0.78rem' }}>
+              <div
+                key={q.id}
+                className="tc-between"
+                style={{ padding: '0.5rem 0.7rem', borderRadius: '8px', background: '#111827', fontSize: '0.78rem' }}
+              >
                 <div>
                   <strong style={{ color: q.is_quarantined ? '#fda4af' : '#86efac' }}>
                     {q.is_quarantined ? '🔒 GESPERRT' : '✓ FREIGEGEBEN'}: {q.user_email || q.user_id}
@@ -605,7 +761,11 @@ export default function SecurityDefensePanel({
                     onClick={() =>
                       invokeGuard(
                         'release_tenant',
-                        { target_user_id: q.user_id, target_email: q.user_email, reason: 'Nach HQ-Prüfung freigegeben' },
+                        {
+                          target_user_id: q.user_id,
+                          target_email: q.user_email,
+                          reason: 'Nach HQ-Prüfung freigegeben',
+                        },
                         `🔓 Quarantäne für ${q.user_email || q.user_id} aufgehoben.`
                       )
                     }
@@ -619,27 +779,143 @@ export default function SecurityDefensePanel({
         )}
       </div>
 
-      {/* 4. GITHUB-VERCEL-SUPABASE DEPLOYMENT-DRIFT-WÄCHTER */}
+      {/* 4. GITHUB-VERCEL-SUPABASE DEPLOYMENT-DRIFT-WÄCHTER (6.2c PAKET 2) */}
       <div className="tc-card" style={{ borderLeft: '4px solid #38bdf8' }}>
         <div className="tc-between">
-          <strong style={{ color: '#7dd3fc' }}>🛰️ GitHub-↔-Vercel-↔-Supabase Deployment-Drift-Wächter ({deployments.length} Dienste)</strong>
-          <span style={{ fontSize: '0.73rem', color: '#9ca3af' }}>Automatischer Abgleich im System-Check-up (Schritt 6.2d-4)</span>
+          <div>
+            <strong style={{ color: '#7dd3fc' }}>
+              🛰️ GitHub-↔-Vercel-↔-Supabase Deployment-Drift-Wächter ({deployments.length} Dienste)
+            </strong>
+            <div style={{ fontSize: '0.73rem', color: '#9ca3af', marginTop: '0.15rem' }}>
+              Automatischer Commit-Abgleich via /build-meta.json (Vercel/Hetzner) &amp; Pfad-Historie (Supabase Edge Functions)
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+            {hasEdgeServices && (
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                className="tc-chip"
+                style={{
+                  borderColor: driftedEdgeCount > 0 ? '#f59e0b' : 'rgba(52,211,153,0.45)',
+                  color: driftedEdgeCount > 0 ? '#fde68a' : '#86efac',
+                }}
+                onClick={() => handleAcknowledgeDeploy(null, true)}
+              >
+                {busyAction === 'ack_all_edges'
+                  ? '⏳ Quittiere...'
+                  : driftedEdgeCount > 0
+                  ? `✓ Alle Edge-Deploys quittieren (${driftedEdgeCount})`
+                  : '✓ Alle Edge-Deploys quittieren'}
+              </button>
+            )}
+          </div>
         </div>
+
         {loading ? (
           <div style={{ fontSize: '0.8rem', color: '#9ca3af' }}>Lade Deployment-Registry...</div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(255px, 1fr))', gap: '0.55rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(275px, 1fr))', gap: '0.6rem' }}>
             {deployments.map((d) => {
               const badge = driftBadge(d.drift_status);
+              const isFrontend = d.service_type.startsWith('frontend');
+              const buildMetaHref = isFrontend ? safeBuildMetaUrl(d.live_url) : null;
+              const isEdgeDrift = d.service_type === 'edge_function' && d.drift_status === 'drift_detected';
+
               return (
-                <div key={d.service_key} style={{ padding: '0.55rem 0.7rem', borderRadius: '8px', background: '#111827', border: '1px solid rgba(255,255,255,0.06)', fontSize: '0.76rem' }}>
-                  <div className="tc-between">
-                    <strong style={{ fontFamily: 'monospace', color: '#f1f5f9' }}>{d.service_key}</strong>
-                    <span style={{ color: badge.color, fontWeight: 800, fontSize: '0.68rem' }}>{badge.label}</span>
+                <div
+                  key={d.service_key}
+                  style={{
+                    padding: '0.65rem 0.78rem',
+                    borderRadius: '8px',
+                    background: '#111827',
+                    border: `1px solid ${badge.border}`,
+                    fontSize: '0.76rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.32rem',
+                  }}
+                >
+                  <div className="tc-between" style={{ gap: '0.4rem' }}>
+                    <strong style={{ fontFamily: 'monospace', color: '#f1f5f9', wordBreak: 'break-all' }}>
+                      {d.service_key}
+                    </strong>
+                    <span style={{ color: badge.color, fontWeight: 800, fontSize: '0.68rem', whiteSpace: 'nowrap' }}>
+                      {badge.label}
+                    </span>
                   </div>
-                  <div style={{ color: '#9ca3af', marginTop: '0.2rem' }}>
-                    {d.drift_message || (d.last_checked_at ? `Geprüft: ${new Date(d.last_checked_at).toLocaleString('de-DE')}` : 'Wartet auf ersten Check-up-Lauf')}
+
+                  <div style={{ fontSize: '0.7rem', color: '#64748b', fontFamily: 'monospace' }}>
+                    {d.organ_name}
+                    {(d.expected_commit_sha || d.last_deployed_sha) && (
+                      <>
+                        {' • '}GitHub: <span style={{ color: '#cbd5e1' }}>{d.expected_commit_sha || '–'}</span>
+                        {' ↔ '}Live: <span style={{ color: '#cbd5e1' }}>{d.last_deployed_sha || '–'}</span>
+                      </>
+                    )}
                   </div>
+
+                  <div style={{ color: '#9ca3af', lineHeight: 1.38 }}>
+                    {d.drift_message ||
+                      (d.last_checked_at
+                        ? `Geprüft: ${new Date(d.last_checked_at).toLocaleString('de-DE')}`
+                        : 'Wartet auf nächsten 7-Säulen-Check-up-Lauf')}
+                  </div>
+
+                  {(isFrontend || isEdgeDrift) && (
+                    <div style={{ display: 'flex', gap: '0.38rem', flexWrap: 'wrap', marginTop: '0.15rem' }}>
+                      {isFrontend && d.live_url && (
+                        <a
+                          href={d.live_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="tc-chip"
+                          style={{ padding: '0.18rem 0.48rem', fontSize: '0.69rem', color: '#6ee7b7' }}
+                        >
+                          ↗ Live
+                        </a>
+                      )}
+                      {isFrontend && d.standby_url && (
+                        <a
+                          href={d.standby_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="tc-chip"
+                          style={{ padding: '0.18rem 0.48rem', fontSize: '0.69rem', color: '#67e8f9' }}
+                        >
+                          ↗ Standby
+                        </a>
+                      )}
+                      {isFrontend && buildMetaHref && (
+                        <a
+                          href={buildMetaHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="tc-chip"
+                          style={{ padding: '0.18rem 0.48rem', fontSize: '0.69rem' }}
+                        >
+                          {'{ }'} build-meta
+                        </a>
+                      )}
+                      {isEdgeDrift && (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          className="tc-chip"
+                          style={{
+                            padding: '0.18rem 0.52rem',
+                            fontSize: '0.7rem',
+                            borderColor: '#f59e0b',
+                            color: '#fde68a',
+                          }}
+                          onClick={() => handleAcknowledgeDeploy(d.service_key, false)}
+                        >
+                          {busyAction === `ack_${d.service_key}` ? '⏳...' : '✓ Supabase-Deploy quittieren'}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -650,12 +926,23 @@ export default function SecurityDefensePanel({
       {/* 5. SICHERHEITS-EREIGNIS-STREAM */}
       {events.length > 0 && (
         <div className="tc-card" style={{ padding: '0.85rem 1rem' }}>
-          <strong style={{ fontSize: '0.88rem', color: '#cbd5e1' }}>📜 Letzte Sicherheits- &amp; Break-Glass-Ereignisse ({events.length})</strong>
+          <strong style={{ fontSize: '0.88rem', color: '#cbd5e1' }}>
+            📜 Letzte Sicherheits- &amp; Break-Glass-Ereignisse ({events.length})
+          </strong>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.25rem' }}>
             {events.slice(0, 10).map((ev) => (
-              <div key={ev.id} className="tc-between" style={{ fontSize: '0.75rem', padding: '0.35rem 0.55rem', borderRadius: '6px', background: '#111827' }}>
+              <div
+                key={ev.id}
+                className="tc-between"
+                style={{ fontSize: '0.75rem', padding: '0.35rem 0.55rem', borderRadius: '6px', background: '#111827' }}
+              >
                 <span>
-                  <strong style={{ color: ev.severity === 'kritisch' ? '#fda4af' : ev.severity === 'hoch' ? '#fcd34d' : '#7dd3fc' }}>
+                  <strong
+                    style={{
+                      color:
+                        ev.severity === 'kritisch' ? '#fda4af' : ev.severity === 'hoch' ? '#fcd34d' : '#7dd3fc',
+                    }}
+                  >
                     [{ev.event_type}]
                   </strong>{' '}
                   {ev.user_email || 'System'} ({ev.organ})
