@@ -43,19 +43,43 @@ interface AuditLogEntry {
   created_at: string;
 }
 
-const ORGAN_REGISTRY = [
+interface DeploymentSummaryItem {
+  service_key: string;
+  organ_name: string;
+  service_type: string;
+  live_url: string | null;
+  expected_commit_sha: string | null;
+  last_deployed_sha: string | null;
+  last_checked_at: string | null;
+  drift_status: string;
+  drift_message: string | null;
+}
+
+interface OrganRegistryItem {
+  name: string;
+  role: string;
+  url: string;
+  standbyUrl?: string;
+  publicUrl: string;
+  db: string;
+  color: string;
+}
+
+const ORGAN_REGISTRY: OrganRegistryItem[] = [
   {
     name: 'SONAR MANAGERCOCKPIT (Gehirn)',
     role: 'Zentrale Steuerung, CRM, eigene ZUGFeRD-Buchhaltung, SaaS-Lizenzen & Technik-Leitwarte',
     url: 'https://management.sonar-hub.de',
+    standbyUrl: 'https://management-standby.agenturbooster.de',
     publicUrl: 'https://sonar-hub.de',
-    db: 'Geteilte Supabase-Instanz (Workspace-RLS + Actor-Audit)',
+    db: 'Geteilte Supabase-Instanz (Workspace-RLS + Actor-Audit + /build-meta.json)',
     color: '#ec4899',
   },
   {
     name: 'SONAR COCKPIT (Organ 1)',
     role: 'Akten, Triage, 4-Stationen-War-Room, Cloud-Fax, Inbound-Mail & Kontingentampel',
     url: 'https://cockpit.sonar-hub.de',
+    standbyUrl: 'https://cockpit-standby.agenturbooster.de',
     publicUrl: 'https://sonar-hub.de/cockpit',
     db: 'Geteilte Supabase-Instanz (Mandanten-/User-RLS, Crons 06:30 & 07:00 Uhr)',
     color: '#38bdf8',
@@ -64,6 +88,7 @@ const ORGAN_REGISTRY = [
     name: 'SONAR FÖRDERCOCKPIT (Organ 2)',
     role: '21-Stufen-BAFA-Workflow, Mandantenportal, KI-Berichte & externes Berater-SaaS',
     url: 'https://foerder.sonar-hub.de',
+    standbyUrl: 'https://foerder-standby.agenturbooster.de',
     publicUrl: 'https://sonar-hub.de/foerdercockpit',
     db: 'Geteilte Supabase-Instanz (Strikte berater_tenant_id-Isolation)',
     color: '#10b981',
@@ -84,6 +109,14 @@ const ORGAN_REGISTRY = [
     db: 'Physisch getrennte, eigenständige RADAR-Supabase-Instanz',
     color: '#a78bfa',
   },
+  {
+    name: 'Hetzner EU Redundanz- & Relay-Knoten (6.2b/c)',
+    role: 'STARTTLS-Mail-Relay (sonar-relay.agenturbooster.de), FTPS-Standby-Frontends & AES-256-Offsite-Backup',
+    url: '',
+    publicUrl: '',
+    db: 'Hetzner Falkenstein DE (Storage Box BX11 + Webhosting M • 0,00 € Zusatzkosten)',
+    color: '#22d3ee',
+  },
 ];
 
 const techStyles = `
@@ -93,7 +126,8 @@ const techStyles = `
   .tc-tab { padding: 0.55rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.84rem; cursor: pointer; background: rgba(31,41,55,0.65); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); }
   .tc-tab-active { background: #059669; color: #fff; border-color: #34d399; }
   .tc-tab-alert { background: rgba(153,27,27,0.55); color: #fecaca; border-color: #ef4444; }
-  .tc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.8rem; margin: 1.2rem 0; }
+  .tc-tab-warn { background: rgba(146,64,14,0.45); color: #fde68a; border-color: #f59e0b; }
+  .tc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 0.8rem; margin: 1.2rem 0; }
   .tc-kpi { padding: 0.9rem 1.05rem; border-radius: 12px; background: rgba(31,41,55,0.6); border: 1px solid rgba(255,255,255,0.08); }
   .tc-btn { padding: 0.55rem 0.95rem; border-radius: 8px; font-weight: 600; font-size: 0.84rem; cursor: pointer; border: 1px solid rgba(255,255,255,0.14); background: #1f2937; color: #e5e7eb; }
   .tc-btn-pri { background: #059669; color: #fff; border: none; font-weight: 700; }
@@ -121,6 +155,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
   const [logs, setLogs] = useState<SystemCheckLogRow[]>([]);
   const [techTickets, setTechTickets] = useState<TechAlertTicket[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
+  const [deployments, setDeployments] = useState<DeploymentSummaryItem[]>([]);
   const [openRadarCount, setOpenRadarCount] = useState<number>(0);
   const [isDefconLocked, setIsDefconLocked] = useState<boolean>(false);
   const [defconReason, setDefconReason] = useState<string | null>(null);
@@ -139,34 +174,36 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [logsRes, ticketsRes, auditRes, radarCountRes, lockRes, quarCountRes] = await Promise.all([
-        supabase.from('system_check_logs').select('*').order('created_at', { ascending: false }).limit(25),
-        supabase
-          .from('support_tickets')
-          .select('id, subject, ticket_type, status, created_at')
-          .not('status', 'in', '("closed","resolved")')
-          .order('created_at', { ascending: false })
-          .limit(30),
-        supabase
-          .from('management_audit_log')
-          .select('id, actor_email, actor_name, domain, action, summary, created_at')
-          .eq('workspace_id', HQ_WORKSPACE_ID)
-          .order('created_at', { ascending: false })
-          .limit(40),
-        supabase
-          .from('ai_update_radar_items')
-          .select('id', { count: 'exact', head: true })
-          .not('status', 'in', '("umgesetzt","ignoriert")'),
-        supabase
-          .from('sonar_security_lockdown_state')
-          .select('is_locked_down, reason')
-          .eq('id', 'global')
-          .maybeSingle(),
-        supabase
-          .from('sonar_tenant_quarantine')
-          .select('id', { count: 'exact', head: true })
-          .eq('is_quarantined', true),
-      ]);
+      const [logsRes, ticketsRes, auditRes, radarCountRes, lockRes, quarCountRes, secSnapRes] =
+        await Promise.all([
+          supabase.from('system_check_logs').select('*').order('created_at', { ascending: false }).limit(25),
+          supabase
+            .from('support_tickets')
+            .select('id, subject, ticket_type, status, created_at')
+            .not('status', 'in', '("closed","resolved")')
+            .order('created_at', { ascending: false })
+            .limit(30),
+          supabase
+            .from('management_audit_log')
+            .select('id, actor_email, actor_name, domain, action, summary, created_at')
+            .eq('workspace_id', HQ_WORKSPACE_ID)
+            .order('created_at', { ascending: false })
+            .limit(40),
+          supabase
+            .from('ai_update_radar_items')
+            .select('id', { count: 'exact', head: true })
+            .not('status', 'in', '("umgesetzt","ignoriert")'),
+          supabase
+            .from('sonar_security_lockdown_state')
+            .select('is_locked_down, reason')
+            .eq('id', 'global')
+            .maybeSingle(),
+          supabase
+            .from('sonar_tenant_quarantine')
+            .select('id', { count: 'exact', head: true })
+            .eq('is_quarantined', true),
+          supabase.rpc('hq_get_security_defense_snapshot'),
+        ]);
 
       if (logsRes.error) throw logsRes.error;
       setLogs((logsRes.data as SystemCheckLogRow[]) || []);
@@ -186,6 +223,16 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       setIsDefconLocked(!lockRes.error && Boolean(lockRes.data?.is_locked_down));
       setDefconReason(!lockRes.error && lockRes.data?.reason ? String(lockRes.data.reason) : null);
       setActiveQuarantineCount(quarCountRes.error ? 0 : Number(quarCountRes.count || 0));
+
+      const snapObj =
+        !secSnapRes.error && secSnapRes.data && typeof secSnapRes.data === 'object'
+          ? (secSnapRes.data as Record<string, unknown>)
+          : null;
+      setDeployments(
+        snapObj && Array.isArray(snapObj.deployments)
+          ? (snapObj.deployments as DeploymentSummaryItem[])
+          : []
+      );
     } catch (err: unknown) {
       setErrorMsg(errMsg(err, 'Technik-Protokolle konnten nicht geladen werden.'));
     } finally {
@@ -232,12 +279,12 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
           action: 'run_system_checkup',
           entity_type: 'system_check_log',
           entity_id: protoNum,
-          summary: `Manueller 6-Säulen-Check-up aus der Technik-Leitwarte ausgeführt (${protoStatus}).`,
+          summary: `Manueller 7-Säulen-Check-up inkl. Deployment-Drift & Hetzner-Relay aus der Technik-Leitwarte ausgeführt (${protoStatus}).`,
         },
       ]);
 
       setFeedbackMsg(
-        `✓ 6-Säulen-System-Check-up abgeschlossen${protoNum ? ` (Protokoll ${protoNum})` : ''}.`
+        `✓ 7-Säulen-System-Check-up abgeschlossen${protoNum ? ` (Protokoll ${protoNum})` : ''}.`
       );
       await loadTechState();
       onDataChanged?.();
@@ -283,6 +330,10 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
 
   const latest = logs[0] || null;
   const totalAutoHealed = logs.reduce((s, l) => s + Number(l.auto_healed_count || 0), 0);
+  const unreachableDeployments = deployments.filter((d) => d.drift_status === 'unreachable');
+  const driftedDeployments = deployments.filter((d) => d.drift_status === 'drift_detected');
+  const syncedDeploymentsCount = deployments.filter((d) => d.drift_status === 'synced').length;
+  const deploymentAlertCount = unreachableDeployments.length + driftedDeployments.length;
 
   return (
     <div className="fade-in tc-wrap" style={isDefconLocked ? { borderTopColor: '#ef4444' } : undefined}>
@@ -311,19 +362,55 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
         </div>
       )}
 
+      {deploymentAlertCount > 0 && (
+        <div
+          role="alert"
+          className="tc-between"
+          style={{
+            marginBottom: '1.1rem',
+            padding: '0.8rem 1.05rem',
+            borderRadius: '10px',
+            background: unreachableDeployments.length > 0 ? 'rgba(185,28,28,0.28)' : 'rgba(180,83,9,0.26)',
+            border: `1px solid ${unreachableDeployments.length > 0 ? '#f43f5e' : '#f59e0b'}`,
+            color: unreachableDeployments.length > 0 ? '#fecdd3' : '#fde68a',
+          }}
+        >
+          <div style={{ fontSize: '0.84rem' }}>
+            <strong>
+              {unreachableDeployments.length > 0
+                ? `🚨 ${unreachableDeployments.length} Dienst(e) nicht erreichbar`
+                : `🛰️ Deployment-Drift erkannt (${driftedDeployments.length})`}
+              :
+            </strong>{' '}
+            {[...unreachableDeployments, ...driftedDeployments]
+              .map((d) => d.service_key)
+              .slice(0, 6)
+              .join(', ')}
+          </div>
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+            <button type="button" className="tc-chip" onClick={() => setSubTab('security')}>
+              🛰️ Drift-Wächter öffnen
+            </button>
+            <button type="button" disabled={runningCheckup} className="tc-chip" onClick={handleRunManualCheckup}>
+              ⚡ Neu abgleichen
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="tc-between">
         <div>
           <h2 style={{ margin: 0, color: '#34d399', fontSize: '1.7rem' }}>
             🛡️ Flügel B: Technische Leitwarte &amp; Organ-Überwachung
           </h2>
           <span style={{ fontSize: '0.8rem', color: '#9ca3af', fontFamily: 'monospace' }}>
-            Art. 32 DSGVO Diagnose • DEFCON-Lockdown &amp; 2FA • Zero-Standing-Access • KI-Radar &amp; Actor-Audit
+            7-Säulen Art. 32 DSGVO Diagnose • GitHub-Vercel-Supabase-Drift • Hetzner-Redundanz • DEFCON &amp; KI-Radar
           </span>
         </div>
         <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
           <button type="button" className="tc-btn" onClick={loadTechState}>↻ Aktualisieren</button>
           <button type="button" disabled={runningCheckup} className="tc-btn tc-btn-pri" onClick={handleRunManualCheckup}>
-            {runningCheckup ? '⏳ Prüft 6 Säulen...' : '⚡ 6-Säulen-Check-up jetzt starten'}
+            {runningCheckup ? '⏳ Prüft 7 Säulen...' : '⚡ 7-Säulen-Check-up jetzt starten'}
           </button>
         </div>
       </div>
@@ -354,6 +441,37 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
             {latest ? `${latest.passed_checks}/${latest.total_checks} OK` : '–'}
           </div>
         </div>
+        <div
+          className="tc-kpi"
+          style={{ cursor: 'pointer' }}
+          onClick={() => setSubTab('security')}
+          title="Zum GitHub-Vercel-Supabase Deployment-Drift-Wächter springen"
+        >
+          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Deployment-Sync</div>
+          <div
+            style={{
+              fontSize: '1.28rem',
+              fontWeight: 800,
+              color:
+                unreachableDeployments.length > 0
+                  ? '#f43f5e'
+                  : driftedDeployments.length > 0
+                  ? '#fbbf24'
+                  : deployments.length > 0
+                  ? '#4ade80'
+                  : '#9ca3af',
+              marginTop: '0.2rem',
+            }}
+          >
+            {unreachableDeployments.length > 0
+              ? `🚨 ${unreachableDeployments.length} OFFLINE`
+              : driftedDeployments.length > 0
+              ? `⚠️ ${driftedDeployments.length} DRIFT`
+              : deployments.length > 0
+              ? `✓ ${syncedDeploymentsCount}/${deployments.length} SYNC`
+              : '–'}
+          </div>
+        </div>
         <div className="tc-kpi">
           <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Auto-Heilungen (25)</div>
           <div style={{ fontSize: '1.28rem', fontWeight: 800, color: '#a78bfa', marginTop: '0.2rem' }}>{totalAutoHealed} geheilt</div>
@@ -372,13 +490,24 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
         </button>
         <button
           type="button"
-          className={`tc-tab ${subTab === 'security' ? 'tc-tab-active' : isDefconLocked ? 'tc-tab-alert' : ''}`}
+          className={`tc-tab ${
+            subTab === 'security'
+              ? 'tc-tab-active'
+              : isDefconLocked || unreachableDeployments.length > 0
+              ? 'tc-tab-alert'
+              : driftedDeployments.length > 0
+              ? 'tc-tab-warn'
+              : ''
+          }`}
           onClick={() => setSubTab('security')}
         >
-          🚨 Sicherheit, DEFCON &amp; 2FA{activeQuarantineCount > 0 ? ` (${activeQuarantineCount})` : ''}
+          🚨 Sicherheit, DEFCON &amp; Drift-Wächter
+          {activeQuarantineCount + deploymentAlertCount > 0
+            ? ` (${activeQuarantineCount + deploymentAlertCount})`
+            : ''}
         </button>
         <button type="button" className={`tc-tab ${subTab === 'organs' ? 'tc-tab-active' : ''}`} onClick={() => setSubTab('organs')}>
-          🌐 Standard-Organ-Registry ({ORGAN_REGISTRY.length})
+          🌐 Organ- &amp; Redundanz-Registry ({ORGAN_REGISTRY.length})
         </button>
         <button type="button" className={`tc-tab ${subTab === 'radar_audit' ? 'tc-tab-active' : ''}`} onClick={() => setSubTab('radar_audit')}>
           🤖 Tech-Mail / KI-Radar ({openRadarCount}) &amp; HQ-Audit ({auditEntries.length})
@@ -477,7 +606,8 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
               <div style={{ fontSize: '0.84rem', color: '#e2e8f0' }}>{org.role}</div>
               <div style={{ fontSize: '0.76rem', color: '#9ca3af', fontFamily: 'monospace' }}>{org.db}</div>
               <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
-                {org.url && <a href={org.url} target="_blank" rel="noopener noreferrer" className="tc-chip" style={{ color: '#6ee7b7' }}>↗ App öffnen</a>}
+                {org.url && <a href={org.url} target="_blank" rel="noopener noreferrer" className="tc-chip" style={{ color: '#6ee7b7' }}>↗ Primär (Vercel)</a>}
+                {org.standbyUrl && <a href={org.standbyUrl} target="_blank" rel="noopener noreferrer" className="tc-chip" style={{ color: '#67e8f9' }}>↗ Standby (Hetzner EU)</a>}
                 {org.publicUrl && <a href={org.publicUrl} target="_blank" rel="noopener noreferrer" className="tc-chip">↗ Produktseite</a>}
               </div>
             </div>
