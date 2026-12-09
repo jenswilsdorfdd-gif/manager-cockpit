@@ -39,10 +39,13 @@ interface NotificationRow {
 
 interface AcceptanceRow {
   id: string;
+  document_id?: string;
   doc_type: string;
   version: string;
+  content_hash?: string | null;
   accepted_at: string;
   user_id: string;
+  user_email?: string | null;
 }
 
 const DOC_TYPE_LABELS: Record<DocType, string> = {
@@ -104,12 +107,13 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
         .select('*')
         .order('created_at', { ascending: false })
         .limit(40),
-      supabase
-        .from('sonar_legal_acceptances')
-        .select('id, doc_type, version, accepted_at, user_id')
-        .order('accepted_at', { ascending: false })
-        .limit(50),
+      supabase.rpc('hq_list_legal_acceptances', { p_limit: 50 }),
     ]);
+
+    const loadErr = dRes.error || nRes.error || aRes.error;
+    if (loadErr) {
+      setFeedback({ type: 'err', text: `Ladefehler im Rechts-Modul: ${loadErr.message}` });
+    }
 
     if (!dRes.error && dRes.data) {
       const list = dRes.data as LegalDocumentRow[];
@@ -128,7 +132,7 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
       }
     }
     if (!nRes.error && nRes.data) setNotifications(nRes.data as NotificationRow[]);
-    if (!aRes.error && aRes.data) setAcceptances(aRes.data as AcceptanceRow[]);
+    if (!aRes.error && Array.isArray(aRes.data)) setAcceptances(aRes.data as AcceptanceRow[]);
     setLoading(false);
   }, [selectedId]);
 
@@ -167,9 +171,16 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
   const selectedDoc = docs.find((d) => d.id === selectedId) || null;
   const isEditable = !selectedDoc || selectedDoc.status === 'draft';
 
+  const parseEffectiveIso = (rawDate: string): string | null => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) return null;
+    const parsed = new Date(`${rawDate}T00:00:00Z`);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  };
+
   const handleSaveDraft = async () => {
-    if (!title.trim() || !version.trim()) {
-      setFeedback({ type: 'err', text: 'Bitte Titel und Version angeben.' });
+    const effIso = parseEffectiveIso(effectiveDate);
+    if (!title.trim() || !version.trim() || !effIso) {
+      setFeedback({ type: 'err', text: 'Bitte Titel, Version und ein gültiges Datum („Gültig ab“) angeben.' });
       return;
     }
     setSaving(true);
@@ -182,7 +193,7 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
       change_summary: changeSummary.trim(),
       requires_reacceptance: requiresReacceptance,
       notify_customers: notifyCustomers,
-      effective_from: new Date(`${effectiveDate}T00:00:00Z`).toISOString(),
+      effective_from: effIso,
       status: 'draft' as DocStatus,
     };
 
@@ -204,9 +215,16 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
 
   const handlePublish = async () => {
     if (!selectedDoc || selectedDoc.status !== 'draft') return;
+    const cleanTitle = title.trim();
+    const cleanVersion = version.trim();
+    const effIso = parseEffectiveIso(effectiveDate);
+    if (!cleanTitle || !cleanVersion || !effIso) {
+      setFeedback({ type: 'err', text: 'Bitte vor dem Veröffentlichen Titel, Version und ein gültiges Datum prüfen.' });
+      return;
+    }
     const msg = notifyCustomers
-      ? `Entwurf "${selectedDoc.title} (v${selectedDoc.version})" jetzt VERÖFFENTLICHEN?\n\nDadurch wird diese Fassung sofort aktiv und die automatische Kunden-Info-Mail mit 5-Min.-Abbruchpuffer eingereiht.`
-      : `Entwurf "${selectedDoc.title} (v${selectedDoc.version})" ohne E-Mail-Benachrichtigung veröffentlichen?`;
+      ? `Entwurf "${cleanTitle} (v${cleanVersion})" jetzt VERÖFFENTLICHEN?\n\nDadurch wird diese Fassung sofort aktiv und die automatische Kunden-Info-Mail mit 5-Min.-Abbruchpuffer eingereiht.`
+      : `Entwurf "${cleanTitle} (v${cleanVersion})" ohne E-Mail-Benachrichtigung veröffentlichen?`;
     if (!window.confirm(msg)) return;
 
     setSaving(true);
@@ -214,12 +232,13 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
     const { error } = await supabase
       .from('sonar_legal_documents')
       .update({
-        title: title.trim(),
+        version: cleanVersion,
+        title: cleanTitle,
         content_md: contentMd,
         change_summary: changeSummary.trim(),
         requires_reacceptance: requiresReacceptance,
         notify_customers: notifyCustomers,
-        effective_from: new Date(`${effectiveDate}T00:00:00Z`).toISOString(),
+        effective_from: effIso,
         status: 'published',
       })
       .eq('id', selectedDoc.id);
@@ -230,6 +249,33 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
       setFeedback({
         type: 'ok',
         text: `Veröffentlicht! ${notifyCustomers ? 'Kunden-Benachrichtigungen liegen mit 5-Min.-Puffer in der Warteschlange.' : 'Ohne Mail-Versand aktiv geschaltet.'}`,
+      });
+      await loadAll();
+      onDataChanged?.();
+    }
+    setSaving(false);
+  };
+
+  const handleArchivePublished = async () => {
+    if (!selectedDoc || selectedDoc.status !== 'published') return;
+    const ok = window.confirm(
+      `Veröffentlichte Version "${selectedDoc.title} (v${selectedDoc.version})" jetzt ARCHIVIEREN?\n\nDadurch wird diese Fassung sofort aus dem aktiven Cockpit-Click-Wrap-Gate genommen (0 Mails ausgelöst).`
+    );
+    if (!ok) return;
+
+    setSaving(true);
+    setFeedback(null);
+    const { error } = await supabase
+      .from('sonar_legal_documents')
+      .update({ status: 'archived' })
+      .eq('id', selectedDoc.id);
+
+    if (error) {
+      setFeedback({ type: 'err', text: `Archivierung fehlgeschlagen: ${error.message}` });
+    } else {
+      setFeedback({
+        type: 'ok',
+        text: `${selectedDoc.doc_type.toUpperCase()} v${selectedDoc.version} archiviert und aus dem Click-Wrap-Gate genommen.`,
       });
       await loadAll();
       onDataChanged?.();
@@ -436,9 +482,21 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
             {!isEditable ? (
-              <span style={{ fontSize: '0.82rem', color: '#fbbf24' }}>
-                Veröffentlichte/archivierte Versionen sind revisionssicher schreibgeschützt. Nutze „+ Neue Version (Entwurf)“.
-              </span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', width: '100%' }}>
+                <span style={{ fontSize: '0.82rem', color: '#fbbf24' }}>
+                  Veröffentlichte/archivierte Versionen sind revisionssicher schreibgeschützt. Nutze „+ Neue Version (Entwurf)“.
+                </span>
+                {selectedDoc?.status === 'published' && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleArchivePublished}
+                    style={{ padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid #f59e0b', background: 'rgba(245,158,11,0.14)', color: '#fde68a', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+                  >
+                    📦 Archivieren (aus Gate nehmen)
+                  </button>
+                )}
+              </div>
             ) : (
               <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
                 <button
@@ -524,8 +582,13 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
         ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
             {acceptances.slice(0, 15).map((a) => (
-              <div key={a.id} style={{ padding: '0.45rem 0.7rem', borderRadius: '8px', background: '#0b0f19', border: '1px solid rgba(16,185,129,0.28)', fontSize: '0.78rem', color: '#cbd5e1' }}>
-                <strong style={{ color: '#6ee7b7' }}>{a.doc_type.toUpperCase()} v{a.version}</strong> · {fmtDateTime(a.accepted_at)}
+              <div key={a.id} style={{ padding: '0.5rem 0.75rem', borderRadius: '8px', background: '#0b0f19', border: '1px solid rgba(16,185,129,0.28)', fontSize: '0.78rem', color: '#cbd5e1' }}>
+                <div>
+                  <strong style={{ color: '#6ee7b7' }}>{a.doc_type.toUpperCase()} v{a.version}</strong> · {a.user_email || a.user_id}
+                </div>
+                <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '0.15rem' }}>
+                  Akzeptiert: {fmtDateTime(a.accepted_at)}{a.content_hash ? ` · SHA-256: ${a.content_hash.slice(0, 12)}…` : ''}
+                </div>
               </div>
             ))}
           </div>
