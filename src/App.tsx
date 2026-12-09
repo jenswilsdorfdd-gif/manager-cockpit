@@ -25,6 +25,7 @@ import CrmPipelineCenter from './components/CrmPipelineCenter';
 import SaasControlCenter from './components/SaasControlCenter';
 import TechControlRoom from './components/TechControlRoom';
 import HqSecurityGate from './components/HqSecurityGate';
+import MobileEmergencyScreen from './components/MobileEmergencyScreen';
 
 export type RouteMode = PublicRoute | 'barrierefreiheit';
 type ManagementView = 'dashboard' | 'tasks' | 'finance' | 'crm' | 'saas' | 'chat' | 'tech';
@@ -52,6 +53,27 @@ const ROUTE_TITLES: Record<RouteMode, string> = {
   barrierefreiheit: 'Erklärung zur Barrierefreiheit (BFSG / WCAG 2.1 AA) – SONAR Hub',
   management: 'SONAR Manager Cockpit – Internes HQ',
 };
+
+function getEmergencyTokenFromUrl(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return (new URLSearchParams(window.location.search).get('emergency_token') || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function clearEmergencyTokenFromUrl(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete('emergency_token');
+    const qs = nextUrl.searchParams.toString();
+    window.history.replaceState({}, '', `${nextUrl.pathname}${qs ? `?${qs}` : ''}${nextUrl.hash}`);
+  } catch {
+    // Ignorieren
+  }
+}
 
 function detectCurrentRoute(): RouteMode {
   if (typeof window === 'undefined') return 'home';
@@ -685,22 +707,28 @@ function ManagementWorkspaceGuard({
 export default function App() {
   const [route, setRoute] = useState<RouteMode>(() => detectCurrentRoute());
   const [session, setSession] = useState<Session | null>(null);
+  const [emergencyToken, setEmergencyToken] = useState<string>(() => getEmergencyTokenFromUrl());
 
   useEffect(() => {
     captureAffiliateRefFromUrl();
     if (typeof document !== 'undefined') {
       document.documentElement.lang = 'de';
     }
-    const handlePopState = () => setRoute(detectCurrentRoute());
+    const handlePopState = () => {
+      setRoute(detectCurrentRoute());
+      setEmergencyToken(getEmergencyTokenFromUrl());
+    };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.title = ROUTE_TITLES[route] || ROUTE_TITLES.home;
+      document.title = emergencyToken
+        ? 'DEFCON Notfallschalter – SONAR'
+        : ROUTE_TITLES[route] || ROUTE_TITLES.home;
     }
-  }, [route]);
+  }, [route, emergencyToken]);
 
   const navigateTo = (target: RouteMode, anchorId?: string) => {
     if (typeof window === 'undefined') return;
@@ -739,6 +767,19 @@ export default function App() {
   const handleLogout = async () => {
     await supabase.auth.signOut();
   };
+
+  if (emergencyToken) {
+    return (
+      <MobileEmergencyScreen
+        token={emergencyToken}
+        onExitToCockpit={() => {
+          clearEmergencyTokenFromUrl();
+          setEmergencyToken('');
+          navigateTo('management');
+        }}
+      />
+    );
+  }
 
   if (route === 'home') {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
