@@ -123,7 +123,8 @@ export default function MobileEmergencyScreen({
     }
   };
 
-  const accentColor = done ? '#059669' : valid ? '#dc2626' : '#475569';
+  const borderColor = done ? '#059669' : valid ? '#ef4444' : '#64748b';
+  const badgeColor = done ? '#6ee7b7' : valid ? '#fca5a5' : '#cbd5e1';
 
   return (
     <div
@@ -131,7 +132,7 @@ export default function MobileEmergencyScreen({
         minHeight: '100vh',
         padding: '1.5rem',
         background: '#0b0f19',
-        color: '#f9fafb',
+        color: '#ffffff',
         fontFamily: 'system-ui, -apple-system, sans-serif',
         display: 'flex',
         alignItems: 'center',
@@ -144,18 +145,19 @@ export default function MobileEmergencyScreen({
           width: '100%',
           maxWidth: '460px',
           background: '#111827',
-          border: `2px solid ${accentColor}`,
+          border: `2px solid ${borderColor}`,
           borderRadius: '16px',
           padding: '1.6rem',
           boxShadow: '0 20px 40px rgba(0,0,0,0.65)',
+          color: '#ffffff',
         }}
       >
         <div
           style={{
-            fontSize: '0.7rem',
+            fontSize: '0.72rem',
             fontWeight: 800,
             letterSpacing: '0.1em',
-            color: accentColor,
+            color: badgeColor,
             textTransform: 'uppercase',
           }}
         >
@@ -163,15 +165,15 @@ export default function MobileEmergencyScreen({
         </div>
 
         {loading ? (
-          <p style={{ margin: '1rem 0 0 0', fontSize: '0.92rem', color: '#cbd5e1', fontFamily: 'monospace' }}>
+          <p style={{ margin: '1rem 0 0 0', fontSize: '0.92rem', color: '#e2e8f0', fontFamily: 'monospace' }}>
             Prüfe Einmal-Notfalllink...
           </p>
         ) : done ? (
           <>
-            <h1 style={{ margin: '0.55rem 0 0.65rem 0', fontSize: '1.38rem', color: '#6ee7b7' }}>
+            <h1 style={{ margin: '0.55rem 0 0.65rem 0', fontSize: '1.38rem', fontWeight: 800, color: '#6ee7b7' }}>
               ✅ HAUS IST DICHT (DEFCON AKTIV)
             </h1>
-            <p style={{ margin: '0 0 1rem 0', fontSize: '0.9rem', color: '#cbd5e1', lineHeight: 1.55 }}>
+            <p style={{ margin: '0 0 1rem 0', fontSize: '0.9rem', color: '#e2e8f0', lineHeight: 1.55 }}>
               Alle externen Zugänge, Exporte, KI-Aufrufe und Versandkanäle wurden sofort eingefroren. Dein Owner-Zugang bleibt zur Analyse aktiv.
             </p>
             {reason && (
@@ -180,12 +182,13 @@ export default function MobileEmergencyScreen({
                   padding: '0.75rem',
                   borderRadius: '10px',
                   background: '#1f2937',
-                  fontSize: '0.82rem',
-                  color: '#fde68a',
+                  border: '1px solid rgba(251, 191, 36, 0.3)',
+                  fontSize: '0.84rem',
+                  color: '#fef08a',
                   marginBottom: '1.1rem',
                 }}
               >
-                <strong>Auslöser:</strong> {reason}
+                <strong style={{ color: '#ffffff' }}>Auslöser:</strong> {reason}
               </div>
             )}
             <button
@@ -208,10 +211,10 @@ export default function MobileEmergencyScreen({
           </>
         ) : !valid ? (
           <>
-            <h1 style={{ margin: '0.55rem 0 0.65rem 0', fontSize: '1.3rem', color: '#fca5a5' }}>
+            <h1 style={{ margin: '0.55rem 0 0.65rem 0', fontSize: '1.3rem', fontWeight: 800, color: '#fca5a5' }}>
               Notfall-Link ungültig oder gesperrt
             </h1>
-            <p style={{ margin: '0 0 1.2rem 0', fontSize: '0.88rem', color: '#cbd5e1', lineHeight: 1.55 }}>
+            <p style={{ margin: '0 0 1.2rem 0', fontSize: '0.88rem', color: '#e2e8f0', lineHeight: 1.55 }}>
               {errorMsg ||
                 'Dieser Einmal-Link wurde bereits verwendet oder ist abgelaufen. Nutze bei Bedarf direkt Flügel B im Managercockpit.'}
             </p>
@@ -235,28 +238,37 @@ export default function MobileEmergencyScreen({
           </>
         ) : (
           <>
-            <h1 style={{ margin: '0.55rem 0 0.6rem 0', fontSize: '1.35rem', lineHeight: 1.25 }}>
+            <h1
+              style={{
+                margin: '0.55rem 0 0.6rem 0',
+                fontSize: '1.4rem',
+                fontWeight: 800,
+                lineHeight: 1.25,
+                color: '#ffffff',
+              }}
+            >
               DEFCON Lockdown bestätigen
             </h1>
-            <p style={{ margin: '0 0 0.9rem 0', fontSize: '0.88rem', color: '#cbd5e1', lineHeight: 1.5 }}>
+            <p style={{ margin: '0 0 0.95rem 0', fontSize: '0.9rem', color: '#e2e8f0', lineHeight: 1.55 }}>
               Gib deinen 4-stelligen Notfall-PIN ein und tippe auf den roten Knopf, um alle externen SONAR-Zugänge, Exporte, KI-Aufrufe und Versandkanäle sofort abzuriegeln.
             </p>
 
             <div
               style={{
-                padding: '0.75rem',
+                padding: '0.78rem',
                 borderRadius: '10px',
                 background: '#1f2937',
-                fontSize: '0.82rem',
-                color: '#fde68a',
+                border: '1px solid rgba(251, 191, 36, 0.3)',
+                fontSize: '0.84rem',
+                color: '#fef08a',
                 marginBottom: '1rem',
               }}
             >
               <div>
-                <strong>Auslöser:</strong> {reason}
+                <strong style={{ color: '#ffffff' }}>Auslöser:</strong> {reason}
               </div>
               {expiresAt && (
-                <div style={{ marginTop: '0.3rem', fontSize: '0.75rem', color: '#9ca3af' }}>
+                <div style={{ marginTop: '0.32rem', fontSize: '0.78rem', color: '#cbd5e1' }}>
                   Gültig bis: {new Date(expiresAt).toLocaleTimeString('de-DE')} Uhr
                 </div>
               )}
@@ -268,9 +280,9 @@ export default function MobileEmergencyScreen({
                 style={{
                   padding: '0.65rem 0.8rem',
                   borderRadius: '8px',
-                  background: 'rgba(220,38,38,0.2)',
+                  background: 'rgba(220,38,38,0.22)',
                   border: '1px solid #f87171',
-                  fontSize: '0.82rem',
+                  fontSize: '0.84rem',
                   color: '#fecaca',
                   fontWeight: 700,
                   marginBottom: '0.9rem',
@@ -287,10 +299,10 @@ export default function MobileEmergencyScreen({
                     htmlFor="sonar-emergency-pin"
                     style={{
                       display: 'block',
-                      fontSize: '0.78rem',
+                      fontSize: '0.82rem',
                       fontWeight: 700,
-                      color: '#e2e8f0',
-                      marginBottom: '0.4rem',
+                      color: '#ffffff',
+                      marginBottom: '0.45rem',
                     }}
                   >
                     4-stelliger Owner-Notfall-PIN:
@@ -312,7 +324,7 @@ export default function MobileEmergencyScreen({
                       padding: '0.8rem 0.9rem',
                       marginBottom: '0.95rem',
                       borderRadius: '10px',
-                      border: '1px solid rgba(255,255,255,0.26)',
+                      border: '1px solid rgba(255,255,255,0.35)',
                       background: '#0b0f19',
                       color: '#ffffff',
                       fontSize: '1.4rem',
@@ -345,7 +357,7 @@ export default function MobileEmergencyScreen({
               </button>
             </form>
 
-            <p style={{ margin: '0.8rem 0 0 0', fontSize: '0.75rem', color: '#9ca3af', lineHeight: 1.45 }}>
+            <p style={{ margin: '0.85rem 0 0 0', fontSize: '0.78rem', color: '#cbd5e1', lineHeight: 1.45 }}>
               Dein Owner-Zugang (Jens) bleibt für die ruhige Analyse erreichbar. Eingehende Mails/Faxe werden weiter still gesichert.
             </p>
           </>
