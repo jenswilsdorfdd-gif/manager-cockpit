@@ -24,6 +24,7 @@ import FinanceAndBillingCenter from './components/FinanceAndBillingCenter';
 import CrmPipelineCenter from './components/CrmPipelineCenter';
 import SaasControlCenter from './components/SaasControlCenter';
 import TechControlRoom from './components/TechControlRoom';
+import HqSecurityGate from './components/HqSecurityGate';
 
 export type RouteMode = PublicRoute | 'barrierefreiheit';
 type ManagementView = 'dashboard' | 'tasks' | 'finance' | 'crm' | 'saas' | 'chat' | 'tech';
@@ -436,246 +437,248 @@ function ManagementWorkspaceGuard({
   }
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#0b0f19', color: '#f9fafb', padding: '1.5rem 1.75rem 3rem 1.75rem', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-      <style>{styleSheet}</style>
-      <a href="#hauptinhalt" className="mgmt-skip">Direkt zum Hauptinhalt springen</a>
+    <HqSecurityGate onLogout={onLogout} onNavigateHome={onNavigateHome}>
+      <div style={{ minHeight: '100vh', backgroundColor: '#0b0f19', color: '#f9fafb', padding: '1.5rem 1.75rem 3rem 1.75rem', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+        <style>{styleSheet}</style>
+        <a href="#hauptinhalt" className="mgmt-skip">Direkt zum Hauptinhalt springen</a>
 
-      <div className="mgmt-shell">
-        <header style={{ marginBottom: '1.2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span aria-hidden="true" style={{ color: '#ec4899', fontSize: '1.9rem', fontWeight: 700 }}>
-                ((o))
-              </span>
-              <h1 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 300, color: '#ffffff', letterSpacing: '0.04em' }}>
-                SONAR <span style={{ fontWeight: 600 }}>MANAGER COCKPIT</span>
-              </h1>
+        <div className="mgmt-shell">
+          <header style={{ marginBottom: '1.2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <span aria-hidden="true" style={{ color: '#ec4899', fontSize: '1.9rem', fontWeight: 700 }}>
+                  ((o))
+                </span>
+                <h1 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 300, color: '#ffffff', letterSpacing: '0.04em' }}>
+                  SONAR <span style={{ fontWeight: 600 }}>MANAGER COCKPIT</span>
+                </h1>
+              </div>
+              <div style={{ fontSize: '0.78rem', color: '#9ca3af', fontFamily: 'monospace', marginTop: '0.25rem' }}>
+                👤 {actorName} ({actorEmail}) • Workspace: {activeWorkspace?.name || 'SONAR HQ'}
+              </div>
             </div>
-            <div style={{ fontSize: '0.78rem', color: '#9ca3af', fontFamily: 'monospace', marginTop: '0.25rem' }}>
-              👤 {actorName} ({actorEmail}) • Workspace: {activeWorkspace?.name || 'SONAR HQ'}
-            </div>
-          </div>
 
-          <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            {workspaces.length > 1 && (
-              <select
-                aria-label="Aktiven Management-Workspace wählen"
-                className="mgmt-ws-select"
-                value={wsId}
-                onChange={(e) => setActiveWorkspaceId(e.target.value)}
-                style={{ padding: '0.58rem 0.9rem', borderRadius: '8px', background: '#111827', color: '#fbbf24', border: '1px solid rgba(251,191,36,0.45)', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
-              >
-                {workspaces.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.is_hq ? '👑 ' : '🏢 '}
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            )}
+            <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              {workspaces.length > 1 && (
+                <select
+                  aria-label="Aktiven Management-Workspace wählen"
+                  className="mgmt-ws-select"
+                  value={wsId}
+                  onChange={(e) => setActiveWorkspaceId(e.target.value)}
+                  style={{ padding: '0.58rem 0.9rem', borderRadius: '8px', background: '#111827', color: '#fbbf24', border: '1px solid rgba(251,191,36,0.45)', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
+                >
+                  {workspaces.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.is_hq ? '👑 ' : '🏢 '}
+                      {w.name}
+                    </option>
+                  ))}
+                </select>
+              )}
 
-            <button
-              type="button"
-              className="back-btn"
-              onClick={onNavigateHome}
-              style={{ padding: '0.58rem 0.95rem', backgroundColor: 'transparent', color: '#22d3ee', border: '1px solid rgba(34,211,238,0.35)', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.84rem' }}
-            >
-              Öffentliche Seite
-            </button>
-
-            {activeView !== 'dashboard' && (
               <button
                 type="button"
                 className="back-btn"
-                onClick={() => setActiveView('dashboard')}
-                style={{ padding: '0.58rem 1rem', backgroundColor: '#1f2937', color: '#ffffff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.84rem' }}
+                onClick={onNavigateHome}
+                style={{ padding: '0.58rem 0.95rem', backgroundColor: 'transparent', color: '#22d3ee', border: '1px solid rgba(34,211,238,0.35)', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.84rem' }}
               >
-                ← Zurück zum Dashboard
+                Öffentliche Seite
               </button>
-            )}
 
-            <button
-              type="button"
-              className="logout-btn"
-              onClick={onLogout}
-              style={{ padding: '0.58rem 0.95rem', backgroundColor: 'transparent', color: '#9ca3af', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.84rem' }}
-            >
-              Logout
-            </button>
-          </div>
-        </header>
+              {activeView !== 'dashboard' && (
+                <button
+                  type="button"
+                  className="back-btn"
+                  onClick={() => setActiveView('dashboard')}
+                  style={{ padding: '0.58rem 1rem', backgroundColor: '#1f2937', color: '#ffffff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.84rem' }}
+                >
+                  ← Zurück zum Dashboard
+                </button>
+              )}
 
-        {/* 2-Flügel-Schnellnavigation */}
-        <nav aria-label="Bereiche im Managercockpit" className="mgmt-nav">
-          <button type="button" className={`mgmt-nav-btn ${activeView === 'dashboard' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('dashboard')}>
-            🏠 Übersicht
-          </button>
-          <span style={{ color: '#4b5563', fontSize: '0.78rem', padding: '0 0.2rem' }}>| Flügel A:</span>
-          <button type="button" className={`mgmt-nav-btn ${activeView === 'tasks' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('tasks')}>
-            📋 Aufgaben ({kpis.openTasks})
-          </button>
-          <button type="button" className={`mgmt-nav-btn ${activeView === 'finance' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('finance')}>
-            💰 Buchhaltung &amp; ZUGFeRD
-          </button>
-          <button type="button" className={`mgmt-nav-btn ${activeView === 'crm' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('crm')}>
-            🎯 CRM &amp; Pipeline ({kpis.activeLeads})
-          </button>
-          {isHqWorkspace && (
-            <button type="button" className={`mgmt-nav-btn ${activeView === 'saas' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('saas')}>
-              🏢 SaaS &amp; Slots {kpis.openSlotAndAddons > 0 ? `(${kpis.openSlotAndAddons})` : ''}
-            </button>
-          )}
-          <button type="button" className={`mgmt-nav-btn ${activeView === 'chat' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('chat')}>
-            💬 Team-Chat
-          </button>
-          {isHqWorkspace && (
-            <>
-              <span style={{ color: '#4b5563', fontSize: '0.78rem', padding: '0 0.2rem', marginLeft: 'auto' }}>Flügel B:</span>
               <button
                 type="button"
-                className={`mgmt-nav-btn ${activeView === 'tech' ? 'mgmt-nav-active' : ''}`}
-                style={{ color: kpis.openTechAlerts > 0 ? '#fda4af' : '#6ee7b7' }}
-                onClick={() => setActiveView('tech')}
+                className="logout-btn"
+                onClick={onLogout}
+                style={{ padding: '0.58rem 0.95rem', backgroundColor: 'transparent', color: '#9ca3af', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.84rem' }}
               >
-                🛡️ Technik-Leitwarte {kpis.openTechAlerts > 0 ? `(🚨 ${kpis.openTechAlerts})` : `(${kpis.lastCheckStatus})`}
+                Logout
               </button>
-            </>
-          )}
-        </nav>
+            </div>
+          </header>
 
-        <main id="hauptinhalt" tabIndex={-1} style={{ outline: 'none' }}>
-          {activeView === 'dashboard' && (
-            <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.9rem' }}>
-              <section aria-label="Flügel A – Operativ und Kaufmännisch">
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.85rem' }}>
-                  Flügel A • Operativ, Kaufmännisch, Vertrieb &amp; Team
-                </div>
-                <div className="mgmt-grid-a">
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-label="Aufgaben und Wiedervorlagen öffnen"
-                    className="hover-scale mgmt-card"
-                    style={{ background: 'linear-gradient(135deg, #e11d48 0%, #ea580c 100%)' }}
-                    onClick={() => setActiveView('tasks')}
-                    onKeyDown={(e) => handleCardKeyDown(e, 'tasks')}
-                  >
-                    <h2 style={{ margin: 0, fontSize: '1.28rem' }}>📋 Aufgaben &amp; Fristen</h2>
-                    <div className="mgmt-card-box">
-                      <div className="mgmt-row"><span>Offen / Aktiv:</span><strong>{kpis.openTasks}</strong></div>
-                      <div className="mgmt-row" style={{ color: '#fee2e2' }}><span>Überfällig:</span><strong>{kpis.overdueTasks}</strong></div>
-                    </div>
+          {/* 2-Flügel-Schnellnavigation */}
+          <nav aria-label="Bereiche im Managercockpit" className="mgmt-nav">
+            <button type="button" className={`mgmt-nav-btn ${activeView === 'dashboard' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('dashboard')}>
+              🏠 Übersicht
+            </button>
+            <span style={{ color: '#4b5563', fontSize: '0.78rem', padding: '0 0.2rem' }}>| Flügel A:</span>
+            <button type="button" className={`mgmt-nav-btn ${activeView === 'tasks' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('tasks')}>
+              📋 Aufgaben ({kpis.openTasks})
+            </button>
+            <button type="button" className={`mgmt-nav-btn ${activeView === 'finance' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('finance')}>
+              💰 Buchhaltung &amp; ZUGFeRD
+            </button>
+            <button type="button" className={`mgmt-nav-btn ${activeView === 'crm' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('crm')}>
+              🎯 CRM &amp; Pipeline ({kpis.activeLeads})
+            </button>
+            {isHqWorkspace && (
+              <button type="button" className={`mgmt-nav-btn ${activeView === 'saas' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('saas')}>
+                🏢 SaaS &amp; Slots {kpis.openSlotAndAddons > 0 ? `(${kpis.openSlotAndAddons})` : ''}
+              </button>
+            )}
+            <button type="button" className={`mgmt-nav-btn ${activeView === 'chat' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('chat')}>
+              💬 Team-Chat
+            </button>
+            {isHqWorkspace && (
+              <>
+                <span style={{ color: '#4b5563', fontSize: '0.78rem', padding: '0 0.2rem', marginLeft: 'auto' }}>Flügel B:</span>
+                <button
+                  type="button"
+                  className={`mgmt-nav-btn ${activeView === 'tech' ? 'mgmt-nav-active' : ''}`}
+                  style={{ color: kpis.openTechAlerts > 0 ? '#fda4af' : '#6ee7b7' }}
+                  onClick={() => setActiveView('tech')}
+                >
+                  🛡️ Technik-Leitwarte {kpis.openTechAlerts > 0 ? `(🚨 ${kpis.openTechAlerts})` : `(${kpis.lastCheckStatus})`}
+                </button>
+              </>
+            )}
+          </nav>
+
+          <main id="hauptinhalt" tabIndex={-1} style={{ outline: 'none' }}>
+            {activeView === 'dashboard' && (
+              <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.9rem' }}>
+                <section aria-label="Flügel A – Operativ und Kaufmännisch">
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.85rem' }}>
+                    Flügel A • Operativ, Kaufmännisch, Vertrieb &amp; Team
                   </div>
-
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-label="Buchhaltung und ZUGFeRD-Rechnungen öffnen"
-                    className="hover-scale mgmt-card"
-                    style={{ background: 'linear-gradient(135deg, #4338ca 0%, #9333ea 100%)' }}
-                    onClick={() => setActiveView('finance')}
-                    onKeyDown={(e) => handleCardKeyDown(e, 'finance')}
-                  >
-                    <h2 style={{ margin: 0, fontSize: '1.28rem' }}>💰 Buchhaltung &amp; ZUGFeRD</h2>
-                    <div className="mgmt-card-box">
-                      <div className="mgmt-row"><span>Bezahlt (Ist):</span><strong>{fmtEur(kpis.paidRevenueEur)} €</strong></div>
-                      <div className="mgmt-row" style={{ color: '#fef08a' }}><span>Offene Posten:</span><strong>{fmtEur(kpis.openReceivablesEur)} €</strong></div>
-                    </div>
-                  </div>
-
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-label="CRM, Sales-Pipeline und Fördercockpit-Übergabe öffnen"
-                    className="hover-scale mgmt-card"
-                    style={{ background: 'linear-gradient(135deg, #0e7490 0%, #0284c7 100%)' }}
-                    onClick={() => setActiveView('crm')}
-                    onKeyDown={(e) => handleCardKeyDown(e, 'crm')}
-                  >
-                    <h2 style={{ margin: 0, fontSize: '1.28rem' }}>🎯 CRM &amp; Sales-Pipeline</h2>
-                    <div className="mgmt-card-box">
-                      <div className="mgmt-row"><span>Aktive Leads:</span><strong>{kpis.activeLeads} ({kpis.pipelineEur.toLocaleString('de-DE')} €)</strong></div>
-                      <div className="mgmt-row" style={{ color: '#bae6fd' }}><span>Ans Fördercockpit:</span><strong>{kpis.handedOffFoerder}</strong></div>
-                    </div>
-                  </div>
-
-                  {isHqWorkspace && (
+                  <div className="mgmt-grid-a">
                     <div
                       role="button"
                       tabIndex={0}
-                      aria-label="SaaS-Mandanten, Firmen-Slots und Zusatzpakete öffnen"
+                      aria-label="Aufgaben und Wiedervorlagen öffnen"
                       className="hover-scale mgmt-card"
-                      style={{ background: 'linear-gradient(135deg, #b45309 0%, #d97706 100%)' }}
-                      onClick={() => setActiveView('saas')}
-                      onKeyDown={(e) => handleCardKeyDown(e, 'saas')}
+                      style={{ background: 'linear-gradient(135deg, #e11d48 0%, #ea580c 100%)' }}
+                      onClick={() => setActiveView('tasks')}
+                      onKeyDown={(e) => handleCardKeyDown(e, 'tasks')}
                     >
-                      <h2 style={{ margin: 0, fontSize: '1.28rem' }}>🏢 SaaS, Slots &amp; Addons</h2>
+                      <h2 style={{ margin: 0, fontSize: '1.28rem' }}>📋 Aufgaben &amp; Fristen</h2>
                       <div className="mgmt-card-box">
-                        <div className="mgmt-row"><span>Aktive SaaS-Mandanten:</span><strong>{kpis.activeSaasTenants}</strong></div>
-                        <div className="mgmt-row" style={{ color: '#fef3c7' }}><span>Offene Tickets / Addons:</span><strong>{kpis.openSlotAndAddons}</strong></div>
+                        <div className="mgmt-row"><span>Offen / Aktiv:</span><strong>{kpis.openTasks}</strong></div>
+                        <div className="mgmt-row" style={{ color: '#fee2e2' }}><span>Überfällig:</span><strong>{kpis.overdueTasks}</strong></div>
                       </div>
                     </div>
-                  )}
 
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-label="Internen Team-Chat öffnen"
-                    className="hover-scale mgmt-card"
-                    style={{ background: 'linear-gradient(135deg, #9333ea 0%, #db2777 100%)' }}
-                    onClick={() => setActiveView('chat')}
-                    onKeyDown={(e) => handleCardKeyDown(e, 'chat')}
-                  >
-                    <h2 style={{ margin: 0, fontSize: '1.28rem' }}>💬 Interner Team-Chat</h2>
-                    <div className="mgmt-card-box">
-                      <div className="mgmt-row"><span>Nachrichten im Workspace:</span><strong>{kpis.totalChatMessages}</strong></div>
-                      <div className="mgmt-row" style={{ color: '#fbcfe8' }}><span>Letzte 24 Stunden:</span><strong>{kpis.recentChatMessages}</strong></div>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Buchhaltung und ZUGFeRD-Rechnungen öffnen"
+                      className="hover-scale mgmt-card"
+                      style={{ background: 'linear-gradient(135deg, #4338ca 0%, #9333ea 100%)' }}
+                      onClick={() => setActiveView('finance')}
+                      onKeyDown={(e) => handleCardKeyDown(e, 'finance')}
+                    >
+                      <h2 style={{ margin: 0, fontSize: '1.28rem' }}>💰 Buchhaltung &amp; ZUGFeRD</h2>
+                      <div className="mgmt-card-box">
+                        <div className="mgmt-row"><span>Bezahlt (Ist):</span><strong>{fmtEur(kpis.paidRevenueEur)} €</strong></div>
+                        <div className="mgmt-row" style={{ color: '#fef08a' }}><span>Offene Posten:</span><strong>{fmtEur(kpis.openReceivablesEur)} €</strong></div>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </section>
 
-              {isHqWorkspace && (
-                <section aria-label="Flügel B – Technische Leitwarte">
-                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#6ee7b7', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.85rem' }}>
-                    Flügel B • Technische Leitwarte, 6-Säulen-Diagnose &amp; Organ-Überwachung (HQ-Exklusiv)
-                  </div>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-label="Flügel B Technische Leitwarte öffnen"
-                    className="hover-scale mgmt-card"
-                    style={{ background: 'linear-gradient(135deg, #065f46 0%, #0f766e 100%)' }}
-                    onClick={() => setActiveView('tech')}
-                    onKeyDown={(e) => handleCardKeyDown(e, 'tech')}
-                  >
-                    <div className="mgmt-row" style={{ flexWrap: 'wrap' }}>
-                      <h2 style={{ margin: 0, fontSize: '1.28rem' }}>
-                        🛡️ Flügel B: Technische Leitwarte &amp; Actor-Audit
-                      </h2>
-                      <span style={{ fontSize: '0.82rem', fontFamily: 'monospace', padding: '0.25rem 0.65rem', borderRadius: '99px', background: 'rgba(0,0,0,0.3)' }}>
-                        Status: {kpis.lastCheckStatus} ({kpis.lastCheckRatio}) • Offene Tech-Alarme: {kpis.openTechAlerts}
-                      </span>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label="CRM, Sales-Pipeline und Fördercockpit-Übergabe öffnen"
+                      className="hover-scale mgmt-card"
+                      style={{ background: 'linear-gradient(135deg, #0e7490 0%, #0284c7 100%)' }}
+                      onClick={() => setActiveView('crm')}
+                      onKeyDown={(e) => handleCardKeyDown(e, 'crm')}
+                    >
+                      <h2 style={{ margin: 0, fontSize: '1.28rem' }}>🎯 CRM &amp; Sales-Pipeline</h2>
+                      <div className="mgmt-card-box">
+                        <div className="mgmt-row"><span>Aktive Leads:</span><strong>{kpis.activeLeads} ({kpis.pipelineEur.toLocaleString('de-DE')} €)</strong></div>
+                        <div className="mgmt-row" style={{ color: '#bae6fd' }}><span>Ans Fördercockpit:</span><strong>{kpis.handedOffFoerder}</strong></div>
+                      </div>
+                    </div>
+
+                    {isHqWorkspace && (
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-label="SaaS-Mandanten, Firmen-Slots und Zusatzpakete öffnen"
+                        className="hover-scale mgmt-card"
+                        style={{ background: 'linear-gradient(135deg, #b45309 0%, #d97706 100%)' }}
+                        onClick={() => setActiveView('saas')}
+                        onKeyDown={(e) => handleCardKeyDown(e, 'saas')}
+                      >
+                        <h2 style={{ margin: 0, fontSize: '1.28rem' }}>🏢 SaaS, Slots &amp; Addons</h2>
+                        <div className="mgmt-card-box">
+                          <div className="mgmt-row"><span>Aktive SaaS-Mandanten:</span><strong>{kpis.activeSaasTenants}</strong></div>
+                          <div className="mgmt-row" style={{ color: '#fef3c7' }}><span>Offene Tickets / Addons:</span><strong>{kpis.openSlotAndAddons}</strong></div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Internen Team-Chat öffnen"
+                      className="hover-scale mgmt-card"
+                      style={{ background: 'linear-gradient(135deg, #9333ea 0%, #db2777 100%)' }}
+                      onClick={() => setActiveView('chat')}
+                      onKeyDown={(e) => handleCardKeyDown(e, 'chat')}
+                    >
+                      <h2 style={{ margin: 0, fontSize: '1.28rem' }}>💬 Interner Team-Chat</h2>
+                      <div className="mgmt-card-box">
+                        <div className="mgmt-row"><span>Nachrichten im Workspace:</span><strong>{kpis.totalChatMessages}</strong></div>
+                        <div className="mgmt-row" style={{ color: '#fbcfe8' }}><span>Letzte 24 Stunden:</span><strong>{kpis.recentChatMessages}</strong></div>
+                      </div>
                     </div>
                   </div>
                 </section>
-              )}
-            </div>
-          )}
 
-          {activeView === 'tasks' && <TaskManager onDataChanged={loadKpis} />}
-          {activeView === 'finance' && <FinanceAndBillingCenter onDataChanged={loadKpis} />}
-          {activeView === 'crm' && <CrmPipelineCenter onDataChanged={loadKpis} />}
-          {activeView === 'saas' && isHqWorkspace && <SaasControlCenter onDataChanged={loadKpis} />}
-          {activeView === 'tech' && isHqWorkspace && <TechControlRoom onDataChanged={loadKpis} />}
-          {activeView === 'chat' && (
-            <div className="fade-in">
-              <InternalChat />
-            </div>
-          )}
-        </main>
+                {isHqWorkspace && (
+                  <section aria-label="Flügel B – Technische Leitwarte">
+                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#6ee7b7', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.85rem' }}>
+                      Flügel B • Technische Leitwarte, 6-Säulen-Diagnose &amp; Organ-Überwachung (HQ-Exklusiv)
+                    </div>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Flügel B Technische Leitwarte öffnen"
+                      className="hover-scale mgmt-card"
+                      style={{ background: 'linear-gradient(135deg, #065f46 0%, #0f766e 100%)' }}
+                      onClick={() => setActiveView('tech')}
+                      onKeyDown={(e) => handleCardKeyDown(e, 'tech')}
+                    >
+                      <div className="mgmt-row" style={{ flexWrap: 'wrap' }}>
+                        <h2 style={{ margin: 0, fontSize: '1.28rem' }}>
+                          🛡️ Flügel B: Technische Leitwarte &amp; Actor-Audit
+                        </h2>
+                        <span style={{ fontSize: '0.82rem', fontFamily: 'monospace', padding: '0.25rem 0.65rem', borderRadius: '99px', background: 'rgba(0,0,0,0.3)' }}>
+                          Status: {kpis.lastCheckStatus} ({kpis.lastCheckRatio}) • Offene Tech-Alarme: {kpis.openTechAlerts}
+                        </span>
+                      </div>
+                    </div>
+                  </section>
+                )}
+              </div>
+            )}
+
+            {activeView === 'tasks' && <TaskManager onDataChanged={loadKpis} />}
+            {activeView === 'finance' && <FinanceAndBillingCenter onDataChanged={loadKpis} />}
+            {activeView === 'crm' && <CrmPipelineCenter onDataChanged={loadKpis} />}
+            {activeView === 'saas' && isHqWorkspace && <SaasControlCenter onDataChanged={loadKpis} />}
+            {activeView === 'tech' && isHqWorkspace && <TechControlRoom onDataChanged={loadKpis} />}
+            {activeView === 'chat' && (
+              <div className="fade-in">
+                <InternalChat />
+              </div>
+            )}
+          </main>
+        </div>
       </div>
-    </div>
+    </HqSecurityGate>
   );
 }
 
