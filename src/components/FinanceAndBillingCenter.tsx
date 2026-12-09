@@ -1537,57 +1537,64 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
           💶 Cashflow &amp; Prüfbelege ({txs.length}
           {pendingReviewCount > 0 ? ` • ${pendingReviewCount} offen` : ''})
         </button>
-        {isHqWorkspace && (
-          <div style={{ display: 'inline-flex', gap: '0.4rem', alignItems: 'center', marginLeft: 'auto', flexWrap: 'wrap' }}>
-            <input
-              type="month"
-              value={billingPeriod}
-              onChange={(e) => setBillingPeriod(e.target.value)}
-              aria-label="Abrechnungsmonat"
-              style={{
-                padding: '0.42rem 0.65rem',
-                borderRadius: '8px',
-                background: '#0b0f19',
-                color: '#f9fafb',
-                border: '1px solid rgba(255,255,255,0.16)',
-                fontSize: '0.8rem',
-              }}
-            />
-            <button
-              type="button"
-              disabled={runningMonthlyBilling}
-              className="fb-chip"
-              onClick={() => handleRunMonthlyBilling(true)}
-              title="Prüft fällige SaaS-Tarife & Zusatzpakete für den gewählten Monat ohne Buchung"
-            >
-              Vorschau
-            </button>
-            <button
-              type="button"
-              disabled={runningMonthlyBilling}
-              className="fb-chip"
-              style={{ borderColor: '#818cf8', color: '#c7d2fe', fontWeight: 700 }}
-              onClick={() => handleRunMonthlyBilling(false)}
-              title="Erzeugt monatliche ZUGFeRD-Rechnungen (Tarife + 3er-Zusatzpakete) mit Dauerauftrags-Referenz ohne Stripe"
-            >
-              {runningMonthlyBilling ? '⏳ Erzeugt...' : '🗓 Monatslauf (ZUGFeRD)'}
-            </button>
-            <button
-              type="button"
-              className="fb-chip"
-              style={{ borderColor: '#34d399', color: '#6ee7b7' }}
-              onClick={() => setShowCsvModal((prev) => !prev)}
-              title="Kontoauszugs-CSV einfügen & Dauerauftrags-Zahlungen automatisch abgleichen"
-            >
-              🏦 Bank-CSV-Abgleich
-            </button>
-          </div>
-        )}
-        {!isHqWorkspace && txs.length > 0 && (
-          <button type="button" className="fb-btn" style={{ marginLeft: 'auto' }} onClick={handleExportCsv}>
-            ⬇ CSV-Export (Steuer)
+        <div style={{ display: 'inline-flex', gap: '0.4rem', alignItems: 'center', marginLeft: 'auto', flexWrap: 'wrap' }}>
+          {isHqWorkspace && (
+            <>
+              <input
+                type="month"
+                value={billingPeriod}
+                onChange={(e) => setBillingPeriod(e.target.value)}
+                aria-label="Abrechnungsmonat"
+                style={{
+                  padding: '0.42rem 0.65rem',
+                  borderRadius: '8px',
+                  background: '#0b0f19',
+                  color: '#f9fafb',
+                  border: '1px solid rgba(255,255,255,0.16)',
+                  fontSize: '0.8rem',
+                }}
+              />
+              <button
+                type="button"
+                disabled={runningMonthlyBilling}
+                className="fb-chip"
+                onClick={() => handleRunMonthlyBilling(true)}
+                title="Prüft fällige SaaS-Tarife & Zusatzpakete für den gewählten Monat ohne Buchung"
+              >
+                Vorschau
+              </button>
+              <button
+                type="button"
+                disabled={runningMonthlyBilling}
+                className="fb-chip"
+                style={{ borderColor: '#818cf8', color: '#c7d2fe', fontWeight: 700 }}
+                onClick={() => handleRunMonthlyBilling(false)}
+                title="Erzeugt monatliche ZUGFeRD-Rechnungen (Tarife + 3er-Zusatzpakete) mit Dauerauftrags-Referenz ohne Stripe"
+              >
+                {runningMonthlyBilling ? '⏳ Erzeugt...' : '🗓 Monatslauf (ZUGFeRD)'}
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="fb-chip"
+            style={{ borderColor: '#34d399', color: '#6ee7b7' }}
+            onClick={() => setShowCsvModal((prev) => !prev)}
+            title="Kontoauszugs-CSV einfügen & Dauerauftrags-Zahlungen automatisch abgleichen"
+          >
+            🏦 Bank-CSV-Abgleich
           </button>
-        )}
+          {txs.length > 0 && (
+            <button
+              type="button"
+              className="fb-chip"
+              onClick={handleExportCsv}
+              title="Buchungsjournal als CSV für Steuerberater / EÜR exportieren"
+            >
+              ⬇ CSV-Export (Steuer)
+            </button>
+          )}
+        </div>
       </div>
 
       {/* STUFE 6.1c: CSV-BANKABGLEICH FÜR DAUERAUFTRÄGE & ÜBERWEISUNGEN */}
