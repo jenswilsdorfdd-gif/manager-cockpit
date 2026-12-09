@@ -24,11 +24,12 @@ import FinanceAndBillingCenter from './components/FinanceAndBillingCenter';
 import CrmPipelineCenter from './components/CrmPipelineCenter';
 import SaasControlCenter from './components/SaasControlCenter';
 import TechControlRoom from './components/TechControlRoom';
+import LegalDocsManager from './components/LegalDocsManager';
 import HqSecurityGate from './components/HqSecurityGate';
 import MobileEmergencyScreen from './components/MobileEmergencyScreen';
 
 export type RouteMode = PublicRoute | 'barrierefreiheit';
-type ManagementView = 'dashboard' | 'tasks' | 'finance' | 'crm' | 'saas' | 'chat' | 'tech';
+type ManagementView = 'dashboard' | 'tasks' | 'finance' | 'crm' | 'saas' | 'legal' | 'chat' | 'tech';
 
 const ROUTE_PATHS: Record<RouteMode, string> = {
   home: '/',
@@ -228,7 +229,7 @@ function ManagementWorkspaceGuard({
 
   // Beim Wechsel auf einen Nicht-HQ-Workspace HQ-exklusive Ansichten automatisch verlassen
   useEffect(() => {
-    if (!isHqWorkspace && (activeView === 'saas' || activeView === 'tech')) {
+    if (!isHqWorkspace && (activeView === 'saas' || activeView === 'legal' || activeView === 'tech')) {
       setActiveView('dashboard');
     }
   }, [isHqWorkspace, activeView]);
@@ -549,6 +550,11 @@ function ManagementWorkspaceGuard({
                 🏢 SaaS &amp; Slots {kpis.openSlotAndAddons > 0 ? `(${kpis.openSlotAndAddons})` : ''}
               </button>
             )}
+            {isHqWorkspace && (
+              <button type="button" className={`mgmt-nav-btn ${activeView === 'legal' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('legal')}>
+                ⚖️ Recht &amp; Auto-Info
+              </button>
+            )}
             <button type="button" className={`mgmt-nav-btn ${activeView === 'chat' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('chat')}>
               💬 Team-Chat
             </button>
@@ -691,6 +697,7 @@ function ManagementWorkspaceGuard({
             {activeView === 'finance' && <FinanceAndBillingCenter onDataChanged={loadKpis} />}
             {activeView === 'crm' && <CrmPipelineCenter onDataChanged={loadKpis} />}
             {activeView === 'saas' && isHqWorkspace && <SaasControlCenter onDataChanged={loadKpis} />}
+            {activeView === 'legal' && isHqWorkspace && <LegalDocsManager onDataChanged={loadKpis} />}
             {activeView === 'tech' && isHqWorkspace && <TechControlRoom onDataChanged={loadKpis} />}
             {activeView === 'chat' && (
               <div className="fade-in">
