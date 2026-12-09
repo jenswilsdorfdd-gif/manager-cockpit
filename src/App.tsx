@@ -1,6 +1,6 @@
 // src/App.tsx
 // Haupt-Router für sonar-hub.de (Startseite, 3 Produkt-Unterseiten, 4 Rechts- & Barrierefreiheits-Unterseiten)
-// sowie das geschützte 2-Flügel-Managercockpit (/management & management.sonar-hub.de)
+// sowie das geschützte 2-Flügel-Managercockpit (/management, management.sonar-hub.de & management-standby.agenturbooster.de)
 
 import { useState, useEffect, useCallback, type KeyboardEvent } from 'react';
 import { supabase } from './supabase';
@@ -57,8 +57,15 @@ function detectCurrentRoute(): RouteMode {
   const host = window.location.hostname.toLowerCase();
   const path = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
 
-  // Nur Subdomain management.sonar-hub.de oder expliziter Pfad /management öffnet das interne Cockpit
-  if (host.startsWith('management.') || path === '/management' || path.startsWith('/management/')) {
+  // Nur Subdomain management.sonar-hub.de, Standby-Spiegel management-standby.agenturbooster.de
+  // oder expliziter Pfad /management öffnet das interne Cockpit
+  if (
+    host.startsWith('management.') ||
+    host === 'management-standby.agenturbooster.de' ||
+    host.startsWith('management-standby.') ||
+    path === '/management' ||
+    path.startsWith('/management/')
+  ) {
     return 'management';
   }
   if (path === '/cockpit' || path === '/cockpit.html' || path === '/sonar-cockpit') {
