@@ -1,3 +1,6 @@
+// src/components/InternalChat.tsx
+// Interner Team-Chat im Papier-Weiß- / Schiefer-Dark- & 3-Farben-Design (0 Emojis)
+
 import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { supabase } from '../supabase';
 import { HQ_WORKSPACE_ID, useManagement } from '../lib/managementContext';
@@ -16,6 +19,23 @@ interface Profile {
   first_name: string;
   last_name?: string | null;
 }
+
+const chatStyles = `
+  .ic-wrap { display: flex; flex-direction: column; height: 75vh; background-color: var(--mgmt-surface, #FDFCF9); border-radius: 14px; border: 1px solid var(--mgmt-border, #D6DCE5); border-top: 4px solid var(--mgmt-blue, #0F3D6E); box-shadow: var(--mgmt-shadow, 0 2px 10px rgba(18, 23, 34, 0.06)); overflow: hidden; color: var(--mgmt-text, #121722); }
+  .ic-header { padding: 1.15rem 1.75rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; border-bottom: 1px solid var(--mgmt-border, #D6DCE5); background-color: var(--mgmt-surface, #FDFCF9); }
+  .ic-select { padding: 0.52rem 0.9rem; border-radius: 8px; background-color: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-text, #121722); border: 1px solid var(--mgmt-blue, #0F3D6E); cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+  .ic-feed { flex: 1; padding: 1.5rem 1.75rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1.05rem; background-color: var(--mgmt-bg, #F4F3EE); }
+  .ic-bubble { padding: 0.85rem 1.2rem; font-size: 0.96rem; line-height: 1.5; border-radius: 14px; white-space: pre-wrap; word-break: break-word; }
+  .ic-bubble-me { background-color: var(--mgmt-blue, #0F3D6E); color: #FDFCF9; border-bottom-right-radius: 4px; }
+  .ic-bubble-other { background-color: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); border: 1px solid var(--mgmt-border, #D6DCE5); border-bottom-left-radius: 4px; }
+  .ic-form { padding: 1.05rem 1.75rem; background-color: var(--mgmt-surface, #FDFCF9); display: flex; gap: 0.8rem; border-top: 1px solid var(--mgmt-border, #D6DCE5); }
+  .ic-input { flex: 1; padding: 0.82rem 1.05rem; border-radius: 10px; background-color: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-text, #121722); font-size: 0.95rem; border: 1px solid var(--mgmt-border, #D6DCE5); }
+  .ic-input::placeholder { color: var(--mgmt-muted, #475569); opacity: 0.85; }
+  .ic-send { padding: 0 1.5rem; background-color: var(--mgmt-blue, #0F3D6E); color: #FDFCF9; border: 1px solid var(--mgmt-blue, #0F3D6E); border-radius: 10px; font-weight: 700; font-size: 0.94rem; cursor: pointer; transition: background-color 0.16s ease, opacity 0.16s ease; }
+  .ic-send:hover:not(:disabled) { background-color: #0B2E54; border-color: #0B2E54; }
+  .ic-send:disabled { opacity: 0.55; cursor: not-allowed; }
+  .ic-select:focus-visible, .ic-input:focus-visible, .ic-send:focus-visible { outline: 2px solid var(--mgmt-focus, #0F3D6E) !important; outline-offset: 2px !important; }
+`;
 
 export default function InternalChat() {
   const { activeWorkspaceId, activeWorkspace, actorId, teamProfiles } = useManagement();
@@ -208,91 +228,44 @@ export default function InternalChat() {
   const selectableRecipients = localProfiles.filter((p) => p.id !== effectiveUserId);
 
   return (
-    <div
-      className="fade-in"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '75vh',
-        backgroundColor: '#111827',
-        borderRadius: '16px',
-        boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
-        borderTop: '4px solid #ec4899',
-        overflow: 'hidden',
-        color: '#f9fafb',
-      }}
-    >
-      <style>{`
-        .chat-input::placeholder {
-          color: #e5e7eb !important;
-          opacity: 0.9 !important;
-        }
-      `}</style>
+    <div className="fade-in ic-wrap">
+      <style>{chatStyles}</style>
 
       {/* Header & Empfänger-Auswahl */}
-      <div
-        style={{
-          padding: '1.25rem 2rem',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '1rem',
-          flexWrap: 'wrap',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
-        }}
-      >
+      <div className="ic-header">
         <div>
           <h2
             style={{
               margin: 0,
-              fontSize: '1.75rem',
-              fontWeight: 'bold',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem',
-              color: '#ec4899',
+              fontSize: '1.5rem',
+              fontWeight: 700,
+              color: 'var(--mgmt-blue, #0F3D6E)',
             }}
           >
-            💬 Interner Team-Chat
+            Interner Team-Chat
           </h2>
-          <span style={{ fontSize: '0.8rem', color: '#9ca3af', fontFamily: 'monospace' }}>
+          <span style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>
             Workspace: {activeWorkspace?.name || 'SONAR HQ'}
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
           <label
             htmlFor="mgmt-chat-recipient"
-            style={{ color: '#d1d5db', fontSize: '0.95rem', fontWeight: 600 }}
+            style={{ color: 'var(--mgmt-muted, #475569)', fontSize: '0.86rem', fontWeight: 600 }}
           >
             Senden an:
           </label>
 
           <select
             id="mgmt-chat-recipient"
+            className="ic-select"
             value={recipient}
             onChange={(e) => setRecipient(e.target.value)}
-            style={{
-              padding: '0.6rem 1rem',
-              borderRadius: '8px',
-              backgroundColor: '#1f2937',
-              color: '#ffffff',
-              border: '2px solid #ec4899',
-              outline: 'none',
-              cursor: 'pointer',
-              fontWeight: 600,
-              fontSize: '0.95rem',
-            }}
           >
-            <option value="all" style={{ backgroundColor: '#1f2937', color: '#ffffff' }}>
-              Alle im Workspace
-            </option>
+            <option value="all">Alle im Workspace</option>
             {selectableRecipients.map((profile) => (
-              <option
-                key={profile.id}
-                value={profile.id}
-                style={{ backgroundColor: '#1f2937', color: '#ffffff' }}
-              >
+              <option key={profile.id} value={profile.id}>
                 {[profile.first_name, profile.last_name].filter(Boolean).join(' ')}
               </option>
             ))}
@@ -301,18 +274,9 @@ export default function InternalChat() {
       </div>
 
       {/* Nachrichten-Verlauf */}
-      <div
-        style={{
-          flex: 1,
-          padding: '1.75rem 2rem',
-          overflowY: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '1.25rem',
-        }}
-      >
+      <div className="ic-feed">
         {messages.length === 0 ? (
-          <div style={{ color: '#9ca3af', textAlign: 'center', marginTop: '3rem' }}>
+          <div style={{ color: 'var(--mgmt-muted, #475569)', textAlign: 'center', marginTop: '3rem', fontSize: '0.9rem' }}>
             Noch keine Nachrichten in diesem Workspace vorhanden.
           </div>
         ) : (
@@ -330,15 +294,15 @@ export default function InternalChat() {
               >
                 <div
                   style={{
-                    fontSize: '0.82rem',
-                    color: '#9ca3af',
-                    marginBottom: '0.35rem',
+                    fontSize: '0.78rem',
+                    color: 'var(--mgmt-muted, #475569)',
+                    marginBottom: '0.3rem',
                     textAlign: isMe ? 'right' : 'left',
                   }}
                 >
-                  {formatUser(msg.sender_id)}{' '}
-                  {msg.recipient_id ? `→ direkt an ${formatUser(msg.recipient_id)}` : '→ an Alle'}
-                  {' • '}
+                  <strong style={{ color: 'var(--mgmt-text, #121722)' }}>{formatUser(msg.sender_id)}</strong>{' '}
+                  {msg.recipient_id ? `an ${formatUser(msg.recipient_id)} (direkt)` : 'an Alle'}
+                  {' · '}
                   {new Date(msg.created_at).toLocaleString('de-DE', {
                     day: '2-digit',
                     month: '2-digit',
@@ -346,20 +310,7 @@ export default function InternalChat() {
                     minute: '2-digit',
                   })}
                 </div>
-                <div
-                  style={{
-                    padding: '1rem 1.4rem',
-                    backgroundColor: isMe ? '#ec4899' : '#1f2937',
-                    color: '#ffffff',
-                    fontSize: '1.02rem',
-                    lineHeight: 1.5,
-                    borderRadius: '16px',
-                    borderBottomRightRadius: isMe ? '4px' : '16px',
-                    borderBottomLeftRadius: !isMe ? '4px' : '16px',
-                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.15)',
-                    whiteSpace: 'pre-wrap',
-                  }}
-                >
+                <div className={`ic-bubble ${isMe ? 'ic-bubble-me' : 'ic-bubble-other'}`}>
                   {msg.message}
                 </div>
               </div>
@@ -373,11 +324,12 @@ export default function InternalChat() {
         <div
           role="alert"
           style={{
-            padding: '0.6rem 2rem',
-            backgroundColor: 'rgba(239, 68, 68, 0.15)',
-            borderTop: '1px solid rgba(239, 68, 68, 0.4)',
-            color: '#fca5a5',
-            fontSize: '0.85rem',
+            padding: '0.65rem 1.75rem',
+            backgroundColor: 'var(--mgmt-orange-soft, #FFF7ED)',
+            borderTop: '1px solid var(--mgmt-orange, #C2410C)',
+            color: 'var(--mgmt-orange, #C2410C)',
+            fontSize: '0.84rem',
+            fontWeight: 600,
           }}
         >
           Fehler beim Senden: {sendError}
@@ -385,48 +337,19 @@ export default function InternalChat() {
       )}
 
       {/* Eingabefeld */}
-      <form
-        onSubmit={handleSendMessage}
-        style={{
-          padding: '1.25rem 2rem',
-          backgroundColor: 'rgba(255, 255, 255, 0.02)',
-          display: 'flex',
-          gap: '1rem',
-          borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-        }}
-      >
+      <form onSubmit={handleSendMessage} className="ic-form">
         <input
           type="text"
-          className="chat-input"
+          className="ic-input"
           value={newMessage}
           onChange={(e) => setNewMessage(e.target.value)}
           placeholder="Nachricht tippen..."
-          style={{
-            flex: 1,
-            padding: '1rem 1.25rem',
-            borderRadius: '12px',
-            backgroundColor: '#1f2937',
-            color: '#ffffff',
-            fontSize: '1rem',
-            border: '1px solid rgba(255, 255, 255, 0.12)',
-            outline: 'none',
-          }}
         />
         <button
           type="submit"
           disabled={sending || !newMessage.trim()}
-          className="hover-scale"
-          style={{
-            padding: '0 1.75rem',
-            backgroundColor: '#be185d',
-            color: 'white',
-            border: 'none',
-            borderRadius: '12px',
-            cursor: sending ? 'wait' : 'pointer',
-            fontWeight: 'bold',
-            fontSize: '1rem',
-            opacity: sending || !newMessage.trim() ? 0.6 : 1,
-          }}
+          className="ic-send"
+          style={{ cursor: sending ? 'wait' : undefined }}
         >
           {sending ? 'Sendet...' : 'Senden'}
         </button>
