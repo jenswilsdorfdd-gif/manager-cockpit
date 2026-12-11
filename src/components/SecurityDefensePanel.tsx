@@ -1,3 +1,7 @@
+// src/components/SecurityDefensePanel.tsx
+// Flügel B Sicherheits-Leitstand: DEFCON-Notfallschalter, 2FA, Zero-Standing-Access, Quarantäne & Deployment-Drift-Wächter
+// im Papier-Weiß- / Schiefer-Dark- & 3-Farben-Design (0 Emojis)
+
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import { supabase } from '../supabase';
 import { useManagement } from '../lib/managementContext';
@@ -74,6 +78,15 @@ export interface SecurityDefensePanelProps {
   onError?: (msg: string) => void;
 }
 
+const secStyles = `
+  .sd-in { padding: 0.48rem 0.72rem; border-radius: 8px; background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); border: 1px solid var(--mgmt-border, #D6DCE5); font-size: 0.83rem; box-sizing: border-box; }
+  .sd-in:focus-visible { outline: 2px solid var(--mgmt-focus, #0F3D6E) !important; outline-offset: 2px !important; }
+  .sd-subbox { padding: 0.5rem 0.7rem; border-radius: 8px; background: var(--mgmt-surface, #FDFCF9); border: 1px solid var(--mgmt-border, #D6DCE5); font-size: 0.78rem; }
+  .sd-btn-danger { padding: 0.52rem 0.95rem; border-radius: 8px; background: var(--mgmt-orange, #C2410C); color: #FDFCF9; border: 1px solid var(--mgmt-orange, #C2410C); font-weight: 800; font-size: 0.84rem; cursor: pointer; }
+  .sd-btn-danger:hover:not(:disabled) { opacity: 0.92; }
+  .sd-btn-danger:disabled { opacity: 0.6; cursor: not-allowed; }
+`;
+
 function extractErr(err: unknown, fallback: string): string {
   return err && typeof err === 'object' && 'message' in err
     ? String((err as { message?: unknown }).message || fallback)
@@ -114,17 +127,17 @@ async function computeDeviceHash(): Promise<string> {
   return `dev_${seed.replace(/[^a-zA-Z0-9]/g, '')}_fallback123456`;
 }
 
-function driftBadge(status: string): { color: string; border: string; label: string } {
+function driftBadge(status: string): { isAlert: boolean; isMuted: boolean; label: string } {
   if (status === 'synced') {
-    return { color: '#4ade80', border: 'rgba(255,255,255,0.07)', label: 'SYNCHRON' };
+    return { isAlert: false, isMuted: false, label: 'SYNCHRON' };
   }
   if (status === 'drift_detected') {
-    return { color: '#fbbf24', border: 'rgba(245,158,11,0.55)', label: 'DRIFT ERKANNT' };
+    return { isAlert: true, isMuted: false, label: 'DRIFT ERKANNT' };
   }
   if (status === 'unreachable') {
-    return { color: '#f43f5e', border: 'rgba(244,63,94,0.65)', label: 'NICHT ERREICHBAR' };
+    return { isAlert: true, isMuted: false, label: 'NICHT ERREICHBAR' };
   }
-  return { color: '#94a3b8', border: 'rgba(255,255,255,0.07)', label: 'PRÜFUNG AUSSTEHEND' };
+  return { isAlert: false, isMuted: true, label: 'PRÜFUNG AUSSTEHEND' };
 }
 
 export default function SecurityDefensePanel({
@@ -234,8 +247,8 @@ export default function SecurityDefensePanel({
       const count = Number((data as { updated_count?: number } | null)?.updated_count || 0);
       notifyOk(
         allEdges
-          ? `✓ Alle erreichbaren Supabase-Edge-Functions als synchron quittiert (${count} Dienste).`
-          : `✓ Supabase-Deployment für ${serviceKey} als synchron quittiert.`
+          ? `Alle erreichbaren Supabase-Edge-Functions als synchron quittiert (${count} Dienste).`
+          : `Supabase-Deployment für ${serviceKey} als synchron quittiert.`
       );
       await loadSnapshot();
       onDataChanged?.();
@@ -256,7 +269,7 @@ export default function SecurityDefensePanel({
         anomaly_type: quarType,
         reason: quarReason.trim() || 'Manuelle Sicherheits-Quarantäne durch SONAR HQ',
       },
-      `🔒 Mandant ${quarEmail.trim()} wurde sofort in Einzel-Quarantäne gesetzt.`
+      `Mandant ${quarEmail.trim()} wurde sofort in Einzel-Quarantäne gesetzt.`
     );
     setQuarEmail('');
     setQuarReason('');
@@ -313,7 +326,7 @@ export default function SecurityDefensePanel({
       setEnrollQrSrc(null);
       setEnrollSecret(null);
       setTotpCode('');
-      notifyOk('✓ 2FA (Authenticator-App) aktiv und dieses Gerät für 30 Tage freigegeben.');
+      notifyOk('2FA (Authenticator-App) aktiv und dieses Gerät für 30 Tage freigegeben.');
       await loadSnapshot();
     } catch (err: unknown) {
       notifyErr(extractErr(err, '6-stelliger Authenticator-Code ungültig.'));
@@ -327,7 +340,7 @@ export default function SecurityDefensePanel({
     try {
       const { error } = await supabase.auth.mfa.unenroll({ factorId });
       if (error) throw error;
-      notifyOk('✓ 2FA-Faktor entfernt.');
+      notifyOk('2FA-Faktor entfernt.');
       await loadSnapshot();
     } catch (err: unknown) {
       notifyErr(extractErr(err, '2FA-Faktor konnte nicht entfernt werden.'));
@@ -346,7 +359,7 @@ export default function SecurityDefensePanel({
         p_days: 30,
       });
       if (error) throw error;
-      notifyOk('✓ Dieses Gerät ist für 30 Tage als vertrauenswürdig gespeichert.');
+      notifyOk('Dieses Gerät ist für 30 Tage als vertrauenswürdig gespeichert.');
     } catch (err: unknown) {
       notifyErr(extractErr(err, 'Gerätevertrauen konnte nicht gespeichert werden.'));
     } finally {
@@ -359,7 +372,7 @@ export default function SecurityDefensePanel({
     try {
       const { data, error } = await supabase.rpc('revoke_my_trusted_devices');
       if (error) throw error;
-      notifyOk(`✓ ${Number(data?.revoked_count || 0)} vertrauenswürdige(s) Gerät(e) widerrufen.`);
+      notifyOk(`${Number(data?.revoked_count || 0)} vertrauenswürdige(s) Gerät(e) widerrufen.`);
     } catch (err: unknown) {
       notifyErr(extractErr(err, 'Geräte konnten nicht widerrufen werden.'));
     } finally {
@@ -375,7 +388,7 @@ export default function SecurityDefensePanel({
         p_note: `Support-Einblick aus Flügel B (${grant.organ})`,
       });
       if (error) throw error;
-      notifyOk(`✓ Break-Glass-Support-Einblick für ${grant.grantor_email || grant.grantor_user_id} protokolliert.`);
+      notifyOk(`Break-Glass-Support-Einblick für ${grant.grantor_email || grant.grantor_user_id} protokolliert.`);
       await loadSnapshot();
     } catch (err: unknown) {
       notifyErr(extractErr(err, 'Support-Einblick konnte nicht protokolliert werden.'));
@@ -396,24 +409,31 @@ export default function SecurityDefensePanel({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-      {/* 1. ROTER 1-KLICK-„HAUS-DICHT“-NOTFALLSCHALTER (DEFCON LOCKDOWN) */}
+      <style>{secStyles}</style>
+
+      {/* 1. 1-KLICK-„HAUS-DICHT“-NOTFALLSCHALTER (DEFCON LOCKDOWN) */}
       <div
         className="tc-card"
         style={{
-          borderLeft: `5px solid ${isLocked ? '#ef4444' : '#10b981'}`,
-          background: isLocked ? 'rgba(153,27,27,0.28)' : 'rgba(31,41,55,0.9)',
+          borderLeft: `4px solid ${isLocked ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)'}`,
+          background: isLocked ? 'var(--mgmt-orange-soft, #FFF7ED)' : 'var(--mgmt-bg, #F4F3EE)',
         }}
       >
         <div className="tc-between">
           <div>
-            <strong style={{ fontSize: '1.08rem', color: isLocked ? '#fca5a5' : '#6ee7b7' }}>
+            <strong
+              style={{
+                fontSize: '1.04rem',
+                color: isLocked ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)',
+              }}
+            >
               {isLocked
-                ? '🚨 DEFCON LOCKDOWN AKTIV – DAS HAUS IST DICHT!'
-                : '🛡️ Sicherheitsstatus: NORMALBETRIEB (Notfallschalter bereit)'}
+                ? 'DEFCON LOCKDOWN AKTIV – DAS HAUS IST DICHT'
+                : 'Sicherheitsstatus: NORMALBETRIEB (Notfallschalter bereit)'}
             </strong>
-            <div style={{ fontSize: '0.8rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
+            <div style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)', marginTop: '0.2rem' }}>
               {isLocked
-                ? `Verriegelt am ${lockdown.locked_at ? new Date(lockdown.locked_at).toLocaleString('de-DE') : '-'} durch ${lockdown.triggered_by_email || 'System'} (${lockdown.triggered_via || '-'}) • Grund: ${lockdown.reason || '-'}`
+                ? `Verriegelt am ${lockdown.locked_at ? new Date(lockdown.locked_at).toLocaleString('de-DE') : '-'} durch ${lockdown.triggered_by_email || 'System'} (${lockdown.triggered_via || '-'}) · Grund: ${lockdown.reason || '-'}`
                 : 'Kappt auf Knopfdruck sofort alle externen Sessions, Exporte, KI-Aufrufe & Versandkanäle. Dein Owner-Zugang und stille Inbound-Sicherung bleiben aktiv.'}
             </div>
           </div>
@@ -422,20 +442,19 @@ export default function SecurityDefensePanel({
             <button
               type="button"
               disabled={busyAction !== null}
-              className="tc-chip"
-              style={{ borderColor: '#f59e0b', color: '#fcd34d' }}
+              className="tc-chip tc-chip-alert"
               onClick={() =>
                 invokeGuard(
                   'send_mobile_alert',
                   { is_test: true, reason: 'Funktionstest des mobilen DEFCON-Notfalllinks aus Flügel B' },
-                  '📱 Test-Notfall-Link (30 Min. gültig, POST-gesichert) wurde ans Handy / E-Mail gesendet.'
+                  'Test-Notfall-Link (30 Min. gültig, POST-gesichert) wurde ans Handy / E-Mail gesendet.'
                 )
               }
             >
-              📱 Test-Notfall-Link ans Handy
+              Test-Notfall-Link ans Handy
             </button>
             <button type="button" className="tc-chip" onClick={loadSnapshot}>
-              ↻ Status prüfen
+              Status prüfen
             </button>
           </div>
         </div>
@@ -443,6 +462,7 @@ export default function SecurityDefensePanel({
         <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '0.35rem' }}>
           <input
             type="text"
+            className="sd-in"
             value={lockReason}
             onChange={(e) => setLockReason(e.target.value)}
             placeholder={
@@ -450,15 +470,7 @@ export default function SecurityDefensePanel({
                 ? 'Entwarnungs-Notiz (optional)...'
                 : 'Grund für Notfallverschluss (z. B. Verdächtige Aktivität)...'
             }
-            style={{
-              flex: '1 1 240px',
-              padding: '0.5rem 0.75rem',
-              borderRadius: '8px',
-              background: '#0b0f19',
-              color: '#f9fafb',
-              border: '1px solid rgba(255,255,255,0.16)',
-              fontSize: '0.83rem',
-            }}
+            style={{ flex: '1 1 240px' }}
           />
 
           {isLocked ? (
@@ -470,38 +482,36 @@ export default function SecurityDefensePanel({
                 invokeGuard(
                   'deactivate_lockdown',
                   { reason: lockReason.trim() || 'Entwarnung durch SONAR HQ' },
-                  '✅ DEFCON Lockdown aufgehoben – reguläre Zugänge wieder freigegeben.'
+                  'DEFCON Lockdown aufgehoben – reguläre Zugänge wieder freigegeben.'
                 )
               }
             >
-              {busyAction === 'deactivate_lockdown' ? '⏳ Entriegelt...' : '🔓 Entwarnung: Haus wieder öffnen'}
+              {busyAction === 'deactivate_lockdown' ? 'Entriegelt...' : 'Entwarnung: Haus wieder öffnen'}
             </button>
           ) : !confirmLockStep ? (
             <button
               type="button"
               disabled={busyAction !== null}
-              className="tc-btn"
-              style={{ background: '#dc2626', color: '#ffffff', borderColor: '#f87171', fontWeight: 800 }}
+              className="sd-btn-danger"
               onClick={() => setConfirmLockStep(true)}
             >
-              🚨 ROTER KNOPF: HAUS DICHT MACHEN
+              NOTFALLSCHALTER: HAUS DICHT MACHEN
             </button>
           ) : (
             <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 disabled={busyAction !== null}
-                className="tc-btn"
-                style={{ background: '#991b1b', color: '#ffffff', borderColor: '#fca5a5', fontWeight: 900 }}
+                className="sd-btn-danger"
                 onClick={() =>
                   invokeGuard(
                     'activate_lockdown',
                     { reason: lockReason.trim() || 'Sofortiger 1-Klick-DEFCON-Lockdown aus Flügel B' },
-                    '🚨 HAUS IST DICHT: Alle externen Zugänge wurden sofort eingefroren!'
+                    'HAUS IST DICHT: Alle externen Zugänge wurden sofort eingefroren.'
                   )
                 }
               >
-                {busyAction === 'activate_lockdown' ? '⏳ Verriegelt...' : '⚠️ JETZT ENDGÜLTIG VERRIEGELN'}
+                {busyAction === 'activate_lockdown' ? 'Verriegelt...' : 'JETZT ENDGÜLTIG VERRIEGELN'}
               </button>
               <button type="button" className="tc-chip" onClick={() => setConfirmLockStep(false)}>
                 Abbrechen
@@ -513,25 +523,23 @@ export default function SecurityDefensePanel({
 
       {/* 2. NATIVE 2FA (TOTP) & 30-TAGE-GERÄTEVERTRAUEN + ZERO-STANDING-ACCESS */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '0.9rem' }}>
-        <div className="tc-card" style={{ borderTop: '3px solid #38bdf8' }}>
+        <div className="tc-card" style={{ borderTop: '3px solid var(--mgmt-blue, #0F3D6E)' }}>
           <div className="tc-between">
-            <strong style={{ color: '#7dd3fc' }}>🔐 2-Faktor-Schutz (TOTP) &amp; 30-Tage-Gerätevertrauen</strong>
-            <span style={{ fontSize: '0.73rem', fontWeight: 800, color: verifiedTotp.length > 0 ? '#4ade80' : '#fbbf24' }}>
-              {verifiedTotp.length > 0 ? `✓ ${verifiedTotp.length} App(s) aktiv` : 'Noch einzurichten'}
+            <strong style={{ color: 'var(--mgmt-blue, #0F3D6E)' }}>
+              2-Faktor-Schutz (TOTP) &amp; 30-Tage-Gerätevertrauen
+            </strong>
+            <span className={`tc-badge ${verifiedTotp.length > 0 ? '' : 'tc-badge-alert'}`}>
+              {verifiedTotp.length > 0 ? `${verifiedTotp.length} App(s) aktiv` : 'Noch einzurichten'}
             </span>
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>
             Schützt deinen HQ-Login per Google/Microsoft Authenticator (oder 1Password). Vertrauenswürdige Arbeitsgeräte bleiben 30 Tage nervfrei freigeschaltet.
           </div>
 
           {verifiedTotp.map((f) => (
-            <div
-              key={f.id}
-              className="tc-between"
-              style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', background: '#111827', fontSize: '0.78rem' }}
-            >
-              <span>✓ {f.friendly_name || 'Authenticator-App'} (aktiv)</span>
-              <button type="button" className="tc-chip" style={{ color: '#fca5a5' }} onClick={() => handleUnenrollFactor(f.id)}>
+            <div key={f.id} className="tc-between sd-subbox">
+              <span>{f.friendly_name || 'Authenticator-App'} (aktiv)</span>
+              <button type="button" className="tc-chip tc-chip-alert" onClick={() => handleUnenrollFactor(f.id)}>
                 Entfernen
               </button>
             </div>
@@ -544,23 +552,38 @@ export default function SecurityDefensePanel({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '0.6rem',
-                padding: '0.75rem',
+                padding: '0.8rem',
                 borderRadius: '10px',
-                background: '#0b0f19',
-                border: '1px solid #38bdf8',
+                background: 'var(--mgmt-blue-soft, #EBF4FC)',
+                border: '1px solid var(--mgmt-blue, #0F3D6E)',
               }}
             >
-              <div style={{ fontSize: '0.78rem', color: '#e2e8f0' }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--mgmt-text, #121722)', fontWeight: 600 }}>
                 1. QR-Code mit deiner Authenticator-App scannen (oder Code manuell eingeben):
               </div>
               <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <img
                   src={enrollQrSrc}
                   alt="2FA QR-Code"
-                  style={{ width: '132px', height: '132px', background: '#fff', padding: '6px', borderRadius: '8px' }}
+                  style={{
+                    width: '132px',
+                    height: '132px',
+                    background: '#FFFFFF',
+                    padding: '6px',
+                    borderRadius: '8px',
+                    border: '1px solid var(--mgmt-border, #D6DCE5)',
+                  }}
                 />
                 {enrollSecret && (
-                  <code style={{ fontSize: '0.72rem', color: '#a5f3fc', wordBreak: 'break-all', flex: '1 1 140px' }}>
+                  <code
+                    style={{
+                      fontSize: '0.74rem',
+                      color: 'var(--mgmt-blue, #0F3D6E)',
+                      fontWeight: 700,
+                      wordBreak: 'break-all',
+                      flex: '1 1 140px',
+                    }}
+                  >
                     {enrollSecret}
                   </code>
                 )}
@@ -571,19 +594,11 @@ export default function SecurityDefensePanel({
                   inputMode="numeric"
                   maxLength={6}
                   required
+                  className="sd-in"
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
                   placeholder="6-stelliger Code"
-                  style={{
-                    flex: 1,
-                    padding: '0.48rem 0.7rem',
-                    borderRadius: '8px',
-                    background: '#111827',
-                    color: '#fff',
-                    border: '1px solid rgba(255,255,255,0.2)',
-                    fontSize: '0.85rem',
-                    letterSpacing: '0.15em',
-                  }}
+                  style={{ flex: 1, letterSpacing: '0.15em', fontWeight: 700 }}
                 />
                 <button type="submit" disabled={busyAction !== null} className="tc-btn tc-btn-pri">
                   Bestätigen
@@ -596,7 +611,7 @@ export default function SecurityDefensePanel({
                     setEnrollQrSrc(null);
                   }}
                 >
-                  ✕
+                  Abbrechen
                 </button>
               </div>
             </form>
@@ -606,13 +621,12 @@ export default function SecurityDefensePanel({
                 + Authenticator-App einrichten
               </button>
               <button type="button" disabled={busyAction !== null} className="tc-chip" onClick={handleTrustCurrentDevice}>
-                💻 Gerät 30 Tage vertrauen
+                Gerät 30 Tage vertrauen
               </button>
               <button
                 type="button"
                 disabled={busyAction !== null}
-                className="tc-chip"
-                style={{ color: '#fca5a5' }}
+                className="tc-chip tc-chip-alert"
                 onClick={handleRevokeDevices}
               >
                 Alle Geräte widerrufen
@@ -622,50 +636,40 @@ export default function SecurityDefensePanel({
         </div>
 
         {/* ZERO-STANDING-ACCESS: 60-MIN.-SUPPORT-FREIGABEN */}
-        <div className="tc-card" style={{ borderTop: '3px solid #c084fc' }}>
+        <div className="tc-card" style={{ borderTop: '3px solid var(--mgmt-blue, #0F3D6E)' }}>
           <div className="tc-between">
-            <strong style={{ color: '#e9d5ff' }}>🔑 Zero-Standing-Access (60-Min.-Support-Freigaben)</strong>
-            <span style={{ fontSize: '0.73rem', fontWeight: 800, color: activeGrants.length > 0 ? '#6ee7b7' : '#94a3b8' }}>
-              {activeGrants.length} aktiv
-            </span>
+            <strong style={{ color: 'var(--mgmt-blue, #0F3D6E)' }}>
+              Zero-Standing-Access (60-Min.-Support-Freigaben)
+            </strong>
+            <span className="tc-badge">{activeGrants.length} aktiv</span>
           </div>
-          <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>
             § 203 StGB / DSGVO-Schutz: Einblick in Kunden-Akten nur bei aktivem, vom Mandanten geschaltetem 60-Minuten-Zeitfenster.
           </div>
           {activeGrants.length === 0 ? (
-            <div
-              style={{
-                fontSize: '0.78rem',
-                color: '#9ca3af',
-                padding: '0.6rem',
-                borderRadius: '8px',
-                background: '#111827',
-              }}
-            >
+            <div className="sd-subbox" style={{ color: 'var(--mgmt-muted, #475569)' }}>
               Aktuell hat kein Mandant eine Support-Freigabe geöffnet (Zero-Access aktiv).
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
               {activeGrants.map((g) => (
-                <div
-                  key={g.id}
-                  className="tc-between"
-                  style={{ padding: '0.5rem 0.65rem', borderRadius: '8px', background: '#111827', fontSize: '0.78rem' }}
-                >
+                <div key={g.id} className="tc-between sd-subbox">
                   <div>
-                    <strong style={{ color: '#e9d5ff' }}>{g.grantor_email || g.grantor_user_id}</strong> ({g.organ})
-                    <div style={{ fontSize: '0.72rem', color: '#9ca3af' }}>
-                      Läuft ab: {new Date(g.expires_at).toLocaleTimeString('de-DE')} Uhr • Zugriffe: {g.access_count}
+                    <strong style={{ color: 'var(--mgmt-text, #121722)' }}>
+                      {g.grantor_email || g.grantor_user_id}
+                    </strong>{' '}
+                    ({g.organ})
+                    <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)' }}>
+                      Läuft ab: {new Date(g.expires_at).toLocaleTimeString('de-DE')} Uhr · Zugriffe: {g.access_count}
                     </div>
                   </div>
                   <button
                     type="button"
                     disabled={busyAction !== null}
-                    className="tc-chip"
-                    style={{ color: '#86efac' }}
+                    className="tc-chip tc-chip-pri"
                     onClick={() => handleLogSupportAccess(g)}
                   >
-                    👁️ Einblick protokollieren
+                    Einblick protokollieren
                   </button>
                 </div>
               ))}
@@ -675,37 +679,21 @@ export default function SecurityDefensePanel({
       </div>
 
       {/* 3. EINZEL-MANDANTEN-QUARANTÄNE */}
-      <div className="tc-card" style={{ borderLeft: '4px solid #f59e0b' }}>
-        <strong style={{ color: '#fcd34d' }}>⚡ Einzel-Mandanten-Quarantäne (Anomalie- &amp; Brute-Force-Schutz)</strong>
+      <div className="tc-card" style={{ borderLeft: '4px solid var(--mgmt-orange, #C2410C)' }}>
+        <strong style={{ color: 'var(--mgmt-orange, #C2410C)' }}>
+          Einzel-Mandanten-Quarantäne (Anomalie- &amp; Brute-Force-Schutz)
+        </strong>
         <form onSubmit={handleQuarantineSubmit} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <input
             type="email"
             required
+            className="sd-in"
             value={quarEmail}
             onChange={(e) => setQuarEmail(e.target.value)}
             placeholder="E-Mail des Mandanten..."
-            style={{
-              flex: '1 1 200px',
-              padding: '0.48rem 0.7rem',
-              borderRadius: '8px',
-              background: '#0b0f19',
-              color: '#fff',
-              border: '1px solid rgba(255,255,255,0.16)',
-              fontSize: '0.82rem',
-            }}
+            style={{ flex: '1 1 200px' }}
           />
-          <select
-            value={quarType}
-            onChange={(e) => setQuarType(e.target.value)}
-            style={{
-              padding: '0.48rem 0.65rem',
-              borderRadius: '8px',
-              background: '#0b0f19',
-              color: '#fff',
-              border: '1px solid rgba(255,255,255,0.16)',
-              fontSize: '0.82rem',
-            }}
-          >
+          <select className="sd-in" value={quarType} onChange={(e) => setQuarType(e.target.value)}>
             <option value="manual">Manuelle Sperre</option>
             <option value="mass_export">Massenexport-Verdacht</option>
             <option value="brute_force">Brute-Force / Phishing</option>
@@ -713,51 +701,38 @@ export default function SecurityDefensePanel({
           </select>
           <input
             type="text"
+            className="sd-in"
             value={quarReason}
             onChange={(e) => setQuarReason(e.target.value)}
             placeholder="Kurzer Grund..."
-            style={{
-              flex: '1 1 180px',
-              padding: '0.48rem 0.7rem',
-              borderRadius: '8px',
-              background: '#0b0f19',
-              color: '#fff',
-              border: '1px solid rgba(255,255,255,0.16)',
-              fontSize: '0.82rem',
-            }}
+            style={{ flex: '1 1 180px' }}
           />
-          <button
-            type="submit"
-            disabled={busyAction !== null}
-            className="tc-chip"
-            style={{ borderColor: '#f59e0b', color: '#fcd34d', fontWeight: 700 }}
-          >
-            🔒 Isolieren
+          <button type="submit" disabled={busyAction !== null} className="tc-chip tc-chip-alert">
+            Isolieren
           </button>
         </form>
 
         {quarantines.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.3rem' }}>
             {quarantines.slice(0, 8).map((q) => (
-              <div
-                key={q.id}
-                className="tc-between"
-                style={{ padding: '0.5rem 0.7rem', borderRadius: '8px', background: '#111827', fontSize: '0.78rem' }}
-              >
+              <div key={q.id} className="tc-between sd-subbox">
                 <div>
-                  <strong style={{ color: q.is_quarantined ? '#fda4af' : '#86efac' }}>
-                    {q.is_quarantined ? '🔒 GESPERRT' : '✓ FREIGEGEBEN'}: {q.user_email || q.user_id}
+                  <strong
+                    style={{
+                      color: q.is_quarantined ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)',
+                    }}
+                  >
+                    {q.is_quarantined ? 'GESPERRT' : 'FREIGEGEBEN'}: {q.user_email || q.user_id}
                   </strong>
-                  <div style={{ fontSize: '0.72rem', color: '#9ca3af' }}>
-                    {q.anomaly_type} • {q.reason} ({new Date(q.quarantined_at).toLocaleString('de-DE')})
+                  <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)' }}>
+                    {q.anomaly_type} · {q.reason} ({new Date(q.quarantined_at).toLocaleString('de-DE')})
                   </div>
                 </div>
                 {q.is_quarantined && (
                   <button
                     type="button"
                     disabled={busyAction !== null}
-                    className="tc-chip"
-                    style={{ color: '#86efac' }}
+                    className="tc-chip tc-chip-pri"
                     onClick={() =>
                       invokeGuard(
                         'release_tenant',
@@ -766,11 +741,11 @@ export default function SecurityDefensePanel({
                           target_email: q.user_email,
                           reason: 'Nach HQ-Prüfung freigegeben',
                         },
-                        `🔓 Quarantäne für ${q.user_email || q.user_id} aufgehoben.`
+                        `Quarantäne für ${q.user_email || q.user_id} aufgehoben.`
                       )
                     }
                   >
-                    🔓 Freigeben
+                    Freigeben
                   </button>
                 )}
               </div>
@@ -780,13 +755,13 @@ export default function SecurityDefensePanel({
       </div>
 
       {/* 4. GITHUB-VERCEL-SUPABASE DEPLOYMENT-DRIFT-WÄCHTER (6.2c PAKET 2) */}
-      <div className="tc-card" style={{ borderLeft: '4px solid #38bdf8' }}>
+      <div className="tc-card" style={{ borderLeft: '4px solid var(--mgmt-blue, #0F3D6E)' }}>
         <div className="tc-between">
           <div>
-            <strong style={{ color: '#7dd3fc' }}>
-              🛰️ GitHub-↔-Vercel-↔-Supabase Deployment-Drift-Wächter ({deployments.length} Dienste)
+            <strong style={{ color: 'var(--mgmt-blue, #0F3D6E)' }}>
+              GitHub-Vercel-Supabase Deployment-Drift-Wächter ({deployments.length} Dienste)
             </strong>
-            <div style={{ fontSize: '0.73rem', color: '#9ca3af', marginTop: '0.15rem' }}>
+            <div style={{ fontSize: '0.74rem', color: 'var(--mgmt-muted, #475569)', marginTop: '0.15rem' }}>
               Automatischer Commit-Abgleich via /build-meta.json (Vercel/Hetzner) &amp; Pfad-Historie (Supabase Edge Functions)
             </div>
           </div>
@@ -796,25 +771,21 @@ export default function SecurityDefensePanel({
               <button
                 type="button"
                 disabled={busyAction !== null}
-                className="tc-chip"
-                style={{
-                  borderColor: driftedEdgeCount > 0 ? '#f59e0b' : 'rgba(52,211,153,0.45)',
-                  color: driftedEdgeCount > 0 ? '#fde68a' : '#86efac',
-                }}
+                className={`tc-chip ${driftedEdgeCount > 0 ? 'tc-chip-alert' : 'tc-chip-pri'}`}
                 onClick={() => handleAcknowledgeDeploy(null, true)}
               >
                 {busyAction === 'ack_all_edges'
-                  ? '⏳ Quittiere...'
+                  ? 'Quittiere...'
                   : driftedEdgeCount > 0
-                  ? `✓ Alle Edge-Deploys quittieren (${driftedEdgeCount})`
-                  : '✓ Alle Edge-Deploys quittieren'}
+                  ? `Alle Edge-Deploys quittieren (${driftedEdgeCount})`
+                  : 'Alle Edge-Deploys quittieren'}
               </button>
             )}
           </div>
         </div>
 
         {loading ? (
-          <div style={{ fontSize: '0.8rem', color: '#9ca3af' }}>Lade Deployment-Registry...</div>
+          <div style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>Lade Deployment-Registry...</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(275px, 1fr))', gap: '0.6rem' }}>
             {deployments.map((d) => {
@@ -827,10 +798,10 @@ export default function SecurityDefensePanel({
                 <div
                   key={d.service_key}
                   style={{
-                    padding: '0.65rem 0.78rem',
+                    padding: '0.68rem 0.82rem',
                     borderRadius: '8px',
-                    background: '#111827',
-                    border: `1px solid ${badge.border}`,
+                    background: 'var(--mgmt-surface, #FDFCF9)',
+                    border: `1px solid ${badge.isAlert ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-border, #D6DCE5)'}`,
                     fontSize: '0.76rem',
                     display: 'flex',
                     flexDirection: 'column',
@@ -838,25 +809,46 @@ export default function SecurityDefensePanel({
                   }}
                 >
                   <div className="tc-between" style={{ gap: '0.4rem' }}>
-                    <strong style={{ fontFamily: 'monospace', color: '#f1f5f9', wordBreak: 'break-all' }}>
+                    <strong
+                      style={{
+                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                        color: 'var(--mgmt-text, #121722)',
+                        wordBreak: 'break-all',
+                      }}
+                    >
                       {d.service_key}
                     </strong>
-                    <span style={{ color: badge.color, fontWeight: 800, fontSize: '0.68rem', whiteSpace: 'nowrap' }}>
+                    <span
+                      className={`tc-badge ${badge.isAlert ? 'tc-badge-alert' : ''}`}
+                      style={{
+                        fontSize: '0.68rem',
+                        whiteSpace: 'nowrap',
+                        color: badge.isMuted ? 'var(--mgmt-muted, #475569)' : undefined,
+                      }}
+                    >
                       {badge.label}
                     </span>
                   </div>
 
-                  <div style={{ fontSize: '0.7rem', color: '#64748b', fontFamily: 'monospace' }}>
+                  <div
+                    style={{
+                      fontSize: '0.71rem',
+                      color: 'var(--mgmt-muted, #475569)',
+                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                    }}
+                  >
                     {d.organ_name}
                     {(d.expected_commit_sha || d.last_deployed_sha) && (
                       <>
-                        {' • '}GitHub: <span style={{ color: '#cbd5e1' }}>{d.expected_commit_sha || '–'}</span>
-                        {' ↔ '}Live: <span style={{ color: '#cbd5e1' }}>{d.last_deployed_sha || '–'}</span>
+                        {' · '}GitHub:{' '}
+                        <span style={{ color: 'var(--mgmt-text, #121722)' }}>{d.expected_commit_sha || '–'}</span>
+                        {' / '}Live:{' '}
+                        <span style={{ color: 'var(--mgmt-text, #121722)' }}>{d.last_deployed_sha || '–'}</span>
                       </>
                     )}
                   </div>
 
-                  <div style={{ color: '#9ca3af', lineHeight: 1.38 }}>
+                  <div style={{ color: 'var(--mgmt-muted, #475569)', lineHeight: 1.4 }}>
                     {d.drift_message ||
                       (d.last_checked_at
                         ? `Geprüft: ${new Date(d.last_checked_at).toLocaleString('de-DE')}`
@@ -870,10 +862,10 @@ export default function SecurityDefensePanel({
                           href={d.live_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="tc-chip"
-                          style={{ padding: '0.18rem 0.48rem', fontSize: '0.69rem', color: '#6ee7b7' }}
+                          className="tc-chip tc-chip-pri"
+                          style={{ padding: '0.18rem 0.48rem', fontSize: '0.69rem' }}
                         >
-                          ↗ Live
+                          Live
                         </a>
                       )}
                       {isFrontend && d.standby_url && (
@@ -882,9 +874,9 @@ export default function SecurityDefensePanel({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="tc-chip"
-                          style={{ padding: '0.18rem 0.48rem', fontSize: '0.69rem', color: '#67e8f9' }}
+                          style={{ padding: '0.18rem 0.48rem', fontSize: '0.69rem' }}
                         >
-                          ↗ Standby
+                          Standby
                         </a>
                       )}
                       {isFrontend && buildMetaHref && (
@@ -895,23 +887,18 @@ export default function SecurityDefensePanel({
                           className="tc-chip"
                           style={{ padding: '0.18rem 0.48rem', fontSize: '0.69rem' }}
                         >
-                          {'{ }'} build-meta
+                          build-meta
                         </a>
                       )}
                       {isEdgeDrift && (
                         <button
                           type="button"
                           disabled={busyAction !== null}
-                          className="tc-chip"
-                          style={{
-                            padding: '0.18rem 0.52rem',
-                            fontSize: '0.7rem',
-                            borderColor: '#f59e0b',
-                            color: '#fde68a',
-                          }}
+                          className="tc-chip tc-chip-alert"
+                          style={{ padding: '0.18rem 0.52rem', fontSize: '0.7rem' }}
                           onClick={() => handleAcknowledgeDeploy(d.service_key, false)}
                         >
-                          {busyAction === `ack_${d.service_key}` ? '⏳...' : '✓ Supabase-Deploy quittieren'}
+                          {busyAction === `ack_${d.service_key}` ? '...' : 'Supabase-Deploy quittieren'}
                         </button>
                       )}
                     </div>
@@ -926,32 +913,31 @@ export default function SecurityDefensePanel({
       {/* 5. SICHERHEITS-EREIGNIS-STREAM */}
       {events.length > 0 && (
         <div className="tc-card" style={{ padding: '0.85rem 1rem' }}>
-          <strong style={{ fontSize: '0.88rem', color: '#cbd5e1' }}>
-            📜 Letzte Sicherheits- &amp; Break-Glass-Ereignisse ({events.length})
+          <strong style={{ fontSize: '0.9rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>
+            Letzte Sicherheits- &amp; Break-Glass-Ereignisse ({events.length})
           </strong>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.25rem' }}>
-            {events.slice(0, 10).map((ev) => (
-              <div
-                key={ev.id}
-                className="tc-between"
-                style={{ fontSize: '0.75rem', padding: '0.35rem 0.55rem', borderRadius: '6px', background: '#111827' }}
-              >
-                <span>
-                  <strong
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.38rem', marginTop: '0.25rem' }}>
+            {events.slice(0, 10).map((ev) => {
+              const isHigh = ev.severity === 'kritisch' || ev.severity === 'hoch';
+              return (
+                <div key={ev.id} className="tc-between sd-subbox" style={{ fontSize: '0.76rem' }}>
+                  <span>
+                    <strong style={{ color: isHigh ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)' }}>
+                      [{ev.event_type}]
+                    </strong>{' '}
+                    {ev.user_email || 'System'} ({ev.organ})
+                  </span>
+                  <span
                     style={{
-                      color:
-                        ev.severity === 'kritisch' ? '#fda4af' : ev.severity === 'hoch' ? '#fcd34d' : '#7dd3fc',
+                      color: 'var(--mgmt-muted, #475569)',
+                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                     }}
                   >
-                    [{ev.event_type}]
-                  </strong>{' '}
-                  {ev.user_email || 'System'} ({ev.organ})
-                </span>
-                <span style={{ color: '#6b7280', fontFamily: 'monospace' }}>
-                  {new Date(ev.created_at).toLocaleString('de-DE')}
-                </span>
-              </div>
-            ))}
+                    {new Date(ev.created_at).toLocaleString('de-DE')}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
