@@ -1,3 +1,6 @@
+// src/components/TaskManager.tsx
+// Aufgaben & Wiedervorlagen im Papier-Weiß- / Schiefer-Dark- & 3-Farben-Design (0 Emojis)
+
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import { supabase } from '../supabase';
 import { HQ_WORKSPACE_ID, useManagement } from '../lib/managementContext';
@@ -26,18 +29,18 @@ interface AssigneeOption {
   label: string;
 }
 
-const PRIO_META: Record<string, { label: string; bg: string; color: string }> = {
-  critical: { label: 'Kritisch', bg: 'rgba(244,63,94,0.22)', color: '#fda4af' },
-  high: { label: 'Hoch', bg: 'rgba(249,115,22,0.22)', color: '#fdba74' },
-  normal: { label: 'Normal', bg: 'rgba(56,189,248,0.16)', color: '#7dd3fc' },
-  low: { label: 'Niedrig', bg: 'rgba(156,163,175,0.16)', color: '#d1d5db' },
+const PRIO_META: Record<string, { label: string; bg: string; color: string; border: string }> = {
+  critical: { label: 'Kritisch', bg: 'var(--mgmt-orange-soft, #FFF7ED)', color: 'var(--mgmt-orange, #C2410C)', border: 'var(--mgmt-orange, #C2410C)' },
+  high: { label: 'Hoch', bg: 'var(--mgmt-orange-soft, #FFF7ED)', color: 'var(--mgmt-orange, #C2410C)', border: 'rgba(194,65,12,0.4)' },
+  normal: { label: 'Normal', bg: 'var(--mgmt-blue-soft, #EBF4FC)', color: 'var(--mgmt-blue, #0F3D6E)', border: 'var(--mgmt-border, #D6DCE5)' },
+  low: { label: 'Niedrig', bg: 'var(--mgmt-bg, #F4F3EE)', color: 'var(--mgmt-muted, #475569)', border: 'var(--mgmt-border, #D6DCE5)' },
 };
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
-  open: { label: 'Offen', color: '#fbbf24' },
-  in_progress: { label: 'In Arbeit', color: '#38bdf8' },
-  waiting: { label: 'Wiedervorlage', color: '#c084fc' },
-  done: { label: 'Erledigt', color: '#4ade80' },
+  open: { label: 'Offen', color: 'var(--mgmt-blue, #0F3D6E)' },
+  in_progress: { label: 'In Arbeit', color: 'var(--mgmt-blue, #0F3D6E)' },
+  waiting: { label: 'Wiedervorlage', color: 'var(--mgmt-orange, #C2410C)' },
+  done: { label: 'Erledigt', color: 'var(--mgmt-muted, #475569)' },
 };
 
 const ORGAN_LABELS: Record<string, string> = {
@@ -49,19 +52,29 @@ const ORGAN_LABELS: Record<string, string> = {
 };
 
 const styles = `
-  .tm-wrap { padding: 2rem; background: #111827; border-radius: 16px; min-height: 72vh; color: #f9fafb; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); border-top: 4px solid #f43f5e; }
-  .tm-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; }
-  .tm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.8rem; margin: 1.35rem 0; }
-  .tm-kpi { text-align: left; padding: 0.9rem 1.05rem; border-radius: 12px; background: rgba(31,41,55,0.6); border: 1px solid rgba(255,255,255,0.08); color: #f9fafb; cursor: pointer; }
+  .tm-wrap { padding: 1.75rem; background: var(--mgmt-surface, #FDFCF9); border: 1px solid var(--mgmt-border, #D6DCE5); border-top: 4px solid var(--mgmt-blue, #0F3D6E); border-radius: 14px; min-height: 72vh; color: var(--mgmt-text, #121722); box-shadow: var(--mgmt-shadow, 0 2px 10px rgba(18,23,34,0.06)); }
+  .tm-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.8rem; }
+  .tm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.8rem; margin: 1.25rem 0; }
+  .tm-kpi { text-align: left; padding: 0.9rem 1.05rem; border-radius: 12px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); color: var(--mgmt-text, #121722); cursor: pointer; transition: border-color 0.16s ease, background-color 0.16s ease; }
+  .tm-kpi:hover { border-color: var(--mgmt-blue, #0F3D6E); background: var(--mgmt-blue-soft, #EBF4FC); }
+  .tm-kpi-active { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); }
+  .tm-kpi-active-alert { background: var(--mgmt-orange-soft, #FFF7ED); border-color: var(--mgmt-orange, #C2410C); }
   .tm-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.7rem; margin-bottom: 1.2rem; }
   .tm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 0.8rem; }
-  .tm-in { width: 100%; padding: 0.6rem 0.8rem; border-radius: 8px; background: #0b0f19; color: #f9fafb; border: 1px solid rgba(255,255,255,0.16); font-size: 0.88rem; box-sizing: border-box; }
-  .tm-lbl { display: block; font-size: 0.76rem; color: #d1d5db; margin-bottom: 0.25rem; font-weight: 600; }
-  .tm-btn { padding: 0.55rem 0.95rem; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; border: 1px solid rgba(255,255,255,0.14); background: #1f2937; color: #e5e7eb; }
-  .tm-btn-pri { background: #f43f5e; color: #fff; border: none; font-weight: 700; }
-  .tm-chip { padding: 0.3rem 0.62rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; background: #111827; color: #d1d5db; border: 1px solid rgba(255,255,255,0.14); }
-  .tm-card { padding: 1.05rem 1.2rem; border-radius: 12px; background: #1f2937; border: 1px solid rgba(255,255,255,0.07); display: flex; flex-direction: column; gap: 0.55rem; }
-  .tm-in:focus-visible, .tm-btn:focus-visible, .tm-chip:focus-visible, .tm-kpi:focus-visible { outline: 2px solid #00E5FF !important; outline-offset: 2px !important; }
+  .tm-in { width: 100%; padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-text, #121722); border: 1px solid var(--mgmt-border, #D6DCE5); font-size: 0.88rem; box-sizing: border-box; }
+  .tm-lbl { display: block; font-size: 0.76rem; color: var(--mgmt-muted, #475569); margin-bottom: 0.25rem; font-weight: 600; }
+  .tm-btn { padding: 0.55rem 0.95rem; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; border: 1px solid var(--mgmt-border, #D6DCE5); background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease; }
+  .tm-btn:hover { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .tm-btn-pri { background: var(--mgmt-blue, #0F3D6E); color: #FDFCF9; border-color: var(--mgmt-blue, #0F3D6E); font-weight: 700; }
+  .tm-btn-pri:hover { background: #0B2E54; border-color: #0B2E54; color: #FDFCF9; }
+  .tm-chip { padding: 0.3rem 0.65rem; border-radius: 6px; font-size: 0.76rem; font-weight: 600; cursor: pointer; background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); border: 1px solid var(--mgmt-border, #D6DCE5); transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease; }
+  .tm-chip:hover { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .tm-chip-pri { background: var(--mgmt-blue-soft, #EBF4FC); color: var(--mgmt-blue, #0F3D6E); border-color: var(--mgmt-blue, #0F3D6E); font-weight: 700; }
+  .tm-chip-alert { color: var(--mgmt-orange, #C2410C); border-color: rgba(194,65,12,0.35); }
+  .tm-chip-alert:hover { background: var(--mgmt-orange-soft, #FFF7ED); border-color: var(--mgmt-orange, #C2410C); color: var(--mgmt-orange, #C2410C); }
+  .tm-card { padding: 1.05rem 1.2rem; border-radius: 12px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); display: flex; flex-direction: column; gap: 0.55rem; }
+  .tm-form { margin-bottom: 1.4rem; padding: 1.3rem; border-radius: 12px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); border-top: 3px solid var(--mgmt-blue, #0F3D6E); display: grid; gap: 0.9rem; }
+  .tm-in:focus-visible, .tm-btn:focus-visible, .tm-chip:focus-visible, .tm-kpi:focus-visible { outline: 2px solid var(--mgmt-focus, #0F3D6E) !important; outline-offset: 2px !important; }
 `;
 
 export default function TaskManager({ onDataChanged }: { onDataChanged?: () => void }) {
@@ -127,8 +140,9 @@ export default function TaskManager({ onDataChanged }: { onDataChanged?: () => v
         }
       }
       setAssignees(Array.from(map.values()));
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Aufgaben konnten nicht geladen werden.');
+    } catch (err: unknown) {
+      const msg = err && typeof err === 'object' && 'message' in err ? String((err as { message?: unknown }).message) : '';
+      setErrorMsg(msg || 'Aufgaben konnten nicht geladen werden.');
     } finally {
       setLoading(false);
     }
@@ -187,8 +201,9 @@ export default function TaskManager({ onDataChanged }: { onDataChanged?: () => v
       resetForm();
       await loadData();
       onDataChanged?.();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Speichern fehlgeschlagen.');
+    } catch (err: unknown) {
+      const msg = err && typeof err === 'object' && 'message' in err ? String((err as { message?: unknown }).message) : '';
+      setErrorMsg(msg || 'Speichern fehlgeschlagen.');
     } finally {
       setSaving(false);
     }
@@ -254,50 +269,62 @@ export default function TaskManager({ onDataChanged }: { onDataChanged?: () => v
 
       <div className="tm-between">
         <div>
-          <h2 style={{ margin: 0, color: '#f43f5e', fontSize: '1.7rem' }}>📋 Aufgaben &amp; Wiedervorlagen</h2>
-          <span style={{ fontSize: '0.8rem', color: '#9ca3af', fontFamily: 'monospace' }}>
-            Workspace: {activeWorkspace?.name || 'SONAR HQ'} • Live-Steuerung mit Actor-Audit
+          <h2 style={{ margin: 0, color: 'var(--mgmt-blue, #0F3D6E)', fontSize: '1.5rem', fontWeight: 700 }}>
+            Aufgaben &amp; Wiedervorlagen
+          </h2>
+          <span style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>
+            Workspace: {activeWorkspace?.name || 'SONAR HQ'} · Live-Steuerung mit Actor-Audit
           </span>
         </div>
-        <div style={{ display: 'flex', gap: '0.6rem' }}>
-          <button type="button" className="tm-btn" onClick={loadData}>↻ Aktualisieren</button>
-          <button type="button" className="tm-btn tm-btn-pri" onClick={() => { if (showForm) resetForm(); else { resetForm(); setShowForm(true); } }}>
-            {showForm ? '✕ Schließen' : '+ Neue Aufgabe'}
+        <div style={{ display: 'flex', gap: '0.55rem' }}>
+          <button type="button" className="tm-btn" onClick={loadData}>Aktualisieren</button>
+          <button
+            type="button"
+            className="tm-btn tm-btn-pri"
+            onClick={() => { if (showForm) resetForm(); else { resetForm(); setShowForm(true); } }}
+          >
+            {showForm ? 'Schließen' : '+ Neue Aufgabe'}
           </button>
         </div>
       </div>
 
       <div className="tm-kpis">
         {[
-          { key: 'active', label: 'Offen / Aktiv', val: activeCount, accent: '#38bdf8' },
-          { key: 'overdue', label: 'Überfällig', val: overdueCount, accent: '#f43f5e' },
-          { key: 'reminders', label: 'Wiedervorlage fällig', val: reminderCount, accent: '#c084fc' },
-          { key: 'done', label: 'Erledigt', val: tasks.length - activeCount, accent: '#4ade80' },
-        ].map((c) => (
-          <button key={c.key} type="button" className="tm-kpi"
-            style={{ background: statusFilter === c.key ? '#1f2937' : undefined, borderColor: statusFilter === c.key ? c.accent : undefined }}
-            onClick={() => setStatusFilter(c.key)}>
-            <div style={{ fontSize: '0.75rem', color: '#9ca3af', textTransform: 'uppercase' }}>{c.label}</div>
-            <div style={{ fontSize: '1.55rem', fontWeight: 800, color: c.accent, marginTop: '0.2rem' }}>{c.val}</div>
-          </button>
-        ))}
+          { key: 'active', label: 'Offen / Aktiv', val: activeCount, isAlert: false },
+          { key: 'overdue', label: 'Überfällig', val: overdueCount, isAlert: overdueCount > 0 },
+          { key: 'reminders', label: 'Wiedervorlage fällig', val: reminderCount, isAlert: reminderCount > 0 },
+          { key: 'done', label: 'Erledigt', val: tasks.length - activeCount, isAlert: false },
+        ].map((c) => {
+          const isSelected = statusFilter === c.key;
+          const activeClass = isSelected ? (c.isAlert ? 'tm-kpi-active-alert' : 'tm-kpi-active') : '';
+          return (
+            <button key={c.key} type="button" className={`tm-kpi ${activeClass}`} onClick={() => setStatusFilter(c.key)}>
+              <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
+                {c.label}
+              </div>
+              <div style={{ fontSize: '1.55rem', fontWeight: 800, color: c.isAlert ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)', marginTop: '0.2rem' }}>
+                {c.val}
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {externalCount > 0 && (
-        <div style={{ marginBottom: '1.1rem', padding: '0.65rem 1rem', borderRadius: '10px', background: 'rgba(6,182,212,0.12)', border: '1px solid rgba(6,182,212,0.35)', fontSize: '0.84rem', color: '#a5f3fc' }}>
-          🔗 <strong>{externalCount}</strong> aktive Aufgabe(n) aus angebundenen Organen (Cockpit / Fördercockpit / EpicStay).
+        <div style={{ marginBottom: '1.1rem', padding: '0.65rem 1rem', borderRadius: '10px', background: 'var(--mgmt-blue-soft, #EBF4FC)', border: '1px solid var(--mgmt-border, #D6DCE5)', fontSize: '0.84rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>
+          <strong>{externalCount}</strong> aktive Aufgabe(n) aus angebundenen Organen (Cockpit / Fördercockpit / EpicStay).
         </div>
       )}
 
       {errorMsg && (
-        <div role="alert" style={{ marginBottom: '1.1rem', padding: '0.75rem 1rem', borderRadius: '10px', background: 'rgba(239,68,68,0.18)', border: '1px solid rgba(239,68,68,0.45)', color: '#fca5a5', fontSize: '0.88rem' }}>
+        <div role="alert" style={{ marginBottom: '1.1rem', padding: '0.75rem 1rem', borderRadius: '10px', background: 'var(--mgmt-orange-soft, #FFF7ED)', border: '1px solid var(--mgmt-orange, #C2410C)', color: 'var(--mgmt-orange, #C2410C)', fontSize: '0.88rem', fontWeight: 600 }}>
           {errorMsg}
         </div>
       )}
 
       {showForm && (
-        <form onSubmit={handleSaveTask} style={{ marginBottom: '1.5rem', padding: '1.3rem', borderRadius: '12px', background: '#1f2937', border: '1px solid rgba(244,63,94,0.45)', display: 'grid', gap: '0.9rem' }}>
-          <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#fda4af' }}>
+        <form onSubmit={handleSaveTask} className="tm-form">
+          <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>
             {editingId ? 'Aufgabe bearbeiten' : 'Neue Aufgabe / Wiedervorlage erfassen'}
           </h3>
           <div className="tm-grid">
@@ -353,7 +380,7 @@ export default function TaskManager({ onDataChanged }: { onDataChanged?: () => v
               <textarea rows={3} className="tm-in" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Hintergrundinfos, Rückrufnummer oder übergebener Korrespondenz-Hinweis..." />
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
             <button type="button" className="tm-btn" onClick={resetForm}>Abbrechen</button>
             <button type="submit" disabled={saving} className="tm-btn tm-btn-pri">
               {saving ? 'Speichert...' : editingId ? 'Änderungen speichern' : 'Aufgabe speichern'}
@@ -363,7 +390,7 @@ export default function TaskManager({ onDataChanged }: { onDataChanged?: () => v
       )}
 
       <div className="tm-filters">
-        <input type="search" className="tm-in" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="🔍 Titel, Text oder Referenz suchen..." />
+        <input type="search" className="tm-in" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Titel, Text oder Referenz suchen..." />
         <select className="tm-in" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="active">Alle aktiven Aufgaben</option>
           <option value="open">Nur Offen</option>
@@ -384,9 +411,9 @@ export default function TaskManager({ onDataChanged }: { onDataChanged?: () => v
       </div>
 
       {loading ? (
-        <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af' }}>Lade Aufgaben...</div>
+        <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--mgmt-muted, #475569)' }}>Lade Aufgaben...</div>
       ) : filtered.length === 0 ? (
-        <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af', background: 'rgba(31,41,55,0.4)', borderRadius: '12px' }}>
+        <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--mgmt-muted, #475569)', background: 'var(--mgmt-bg, #F4F3EE)', border: '1px solid var(--mgmt-border, #D6DCE5)', borderRadius: '12px' }}>
           Keine Aufgaben in dieser Filteransicht vorhanden.
         </div>
       ) : (
@@ -397,46 +424,68 @@ export default function TaskManager({ onDataChanged }: { onDataChanged?: () => v
             const overdue = isOverdue(t);
 
             return (
-              <div key={t.id} className="tm-card" style={{ borderLeft: `4px solid ${overdue ? '#ef4444' : st.color}` }}>
+              <div
+                key={t.id}
+                className="tm-card"
+                style={{ borderLeft: `4px solid ${overdue ? 'var(--mgmt-orange, #C2410C)' : st.color}` }}
+              >
                 <div className="tm-between">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <span style={{ padding: '0.18rem 0.55rem', borderRadius: '6px', fontSize: '0.74rem', fontWeight: 700, background: prio.bg, color: prio.color }}>{prio.label}</span>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 700, color: st.color }}>● {st.label}</span>
-                    {overdue && <span style={{ padding: '0.18rem 0.55rem', borderRadius: '6px', fontSize: '0.74rem', fontWeight: 800, background: 'rgba(239,68,68,0.22)', color: '#fca5a5' }}>⚠ ÜBERFÄLLIG</span>}
-                    <span style={{ fontSize: '0.75rem', color: '#9ca3af', fontFamily: 'monospace' }}>
+                    <span style={{ padding: '0.16rem 0.55rem', borderRadius: '6px', fontSize: '0.74rem', fontWeight: 700, background: prio.bg, color: prio.color, border: `1px solid ${prio.border}` }}>
+                      {prio.label}
+                    </span>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 700, color: st.color }}>{st.label}</span>
+                    {overdue && (
+                      <span style={{ padding: '0.16rem 0.55rem', borderRadius: '6px', fontSize: '0.74rem', fontWeight: 800, background: 'var(--mgmt-orange-soft, #FFF7ED)', color: 'var(--mgmt-orange, #C2410C)', border: '1px solid var(--mgmt-orange, #C2410C)' }}>
+                        ÜBERFÄLLIG
+                      </span>
+                    )}
+                    <span style={{ fontSize: '0.75rem', color: 'var(--mgmt-muted, #475569)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
                       {ORGAN_LABELS[t.source_organ || 'managercockpit'] || t.source_organ}
-                      {t.source_ref_id ? ` • Ref: ${t.source_ref_id}` : ''}
+                      {t.source_ref_id ? ` · Ref: ${t.source_ref_id}` : ''}
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.8rem', color: '#d1d5db' }}>
-                    👤 <strong>{assigneeLabel(t.assigned_to)}</strong>
-                    {t.due_date && <span style={{ marginLeft: '0.7rem', color: overdue ? '#fca5a5' : '#9ca3af' }}>📅 {new Date(t.due_date).toLocaleDateString('de-DE')}</span>}
-                    {t.reminder_at && <span style={{ marginLeft: '0.7rem', color: '#d8b4fe' }}>⏰ WV: {new Date(t.reminder_at).toLocaleDateString('de-DE')}</span>}
+                  <div style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>
+                    Zuständig: <strong style={{ color: 'var(--mgmt-text, #121722)' }}>{assigneeLabel(t.assigned_to)}</strong>
+                    {t.due_date && (
+                      <span style={{ marginLeft: '0.75rem', color: overdue ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-muted, #475569)', fontWeight: overdue ? 700 : 400 }}>
+                        Fällig: {new Date(t.due_date).toLocaleDateString('de-DE')}
+                      </span>
+                    )}
+                    {t.reminder_at && (
+                      <span style={{ marginLeft: '0.75rem', color: 'var(--mgmt-blue, #0F3D6E)', fontWeight: 600 }}>
+                        WV: {new Date(t.reminder_at).toLocaleDateString('de-DE')}
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                <div style={{ fontSize: '1.03rem', fontWeight: 700, color: t.status === 'done' ? '#9ca3af' : '#fff', textDecoration: t.status === 'done' ? 'line-through' : 'none' }}>
+                <div style={{ fontSize: '1.02rem', fontWeight: 700, color: t.status === 'done' ? 'var(--mgmt-muted, #475569)' : 'var(--mgmt-text, #121722)', textDecoration: t.status === 'done' ? 'line-through' : 'none' }}>
                   {t.title}
                 </div>
-                {t.description && <div style={{ fontSize: '0.88rem', color: '#d1d5db', whiteSpace: 'pre-wrap' }}>{t.description}</div>}
+                {t.description && (
+                  <div style={{ fontSize: '0.88rem', color: 'var(--mgmt-muted, #475569)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
+                    {t.description}
+                  </div>
+                )}
 
-                <div className="tm-between" style={{ paddingTop: '0.42rem', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                  <span style={{ fontSize: '0.72rem', color: '#6b7280' }}>Actor: {t.actor_email || 'System'}</span>
+                <div className="tm-between" style={{ paddingTop: '0.45rem', borderTop: '1px solid var(--mgmt-border, #D6DCE5)' }}>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)' }}>Actor: {t.actor_email || 'System'}</span>
                   <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                     {t.status !== 'done' ? (
                       <>
                         {t.status !== 'in_progress' && (
-                          <button type="button" className="tm-chip" style={{ color: '#7dd3fc' }} onClick={() => patchTask(t, { status: 'in_progress' }, 'status_change', `In Arbeit: "${t.title}"`)}>▶ In Arbeit</button>
+                          <button type="button" className="tm-chip" onClick={() => patchTask(t, { status: 'in_progress' }, 'status_change', `In Arbeit: "${t.title}"`)}>In Arbeit</button>
                         )}
-                        <button type="button" className="tm-chip" style={{ color: '#d8b4fe' }} onClick={() => snoozeTask(t, 2)}>⏰ WV +2T</button>
-                        <button type="button" className="tm-chip" style={{ color: '#d8b4fe' }} onClick={() => snoozeTask(t, 7)}>⏰ WV +7T</button>
-                        <button type="button" className="tm-chip" style={{ color: '#86efac', fontWeight: 700 }} onClick={() => patchTask(t, { status: 'done' }, 'status_change', `Erledigt: "${t.title}"`)}>✓ Erledigt</button>
+                        <button type="button" className="tm-chip" onClick={() => snoozeTask(t, 2)}>WV +2T</button>
+                        <button type="button" className="tm-chip" onClick={() => snoozeTask(t, 7)}>WV +7T</button>
+                        <button type="button" className="tm-chip tm-chip-pri" onClick={() => patchTask(t, { status: 'done' }, 'status_change', `Erledigt: "${t.title}"`)}>Erledigt</button>
                       </>
                     ) : (
-                      <button type="button" className="tm-chip" style={{ color: '#fbbf24' }} onClick={() => patchTask(t, { status: 'open' }, 'status_change', `Wieder geöffnet: "${t.title}"`)}>↺ Wieder öffnen</button>
+                      <button type="button" className="tm-chip" onClick={() => patchTask(t, { status: 'open' }, 'status_change', `Wieder geöffnet: "${t.title}"`)}>Wieder öffnen</button>
                     )}
-                    <button type="button" className="tm-chip" onClick={() => openEditForm(t)}>✎ Bearbeiten</button>
-                    <button type="button" className="tm-chip" style={{ color: '#fca5a5' }} onClick={() => deleteTask(t)}>🗑</button>
+                    <button type="button" className="tm-chip" onClick={() => openEditForm(t)}>Bearbeiten</button>
+                    <button type="button" className="tm-chip tm-chip-alert" onClick={() => deleteTask(t)}>Löschen</button>
                   </div>
                 </div>
               </div>
