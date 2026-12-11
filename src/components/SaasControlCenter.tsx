@@ -1,3 +1,6 @@
+// src/components/SaasControlCenter.tsx
+// SaaS-Mandanten, Firmen-Slots, Zusatzpakete & Berater-Lizenzen im Papier-Weiß- / Schiefer-Dark- & 3-Farben-Design (0 Emojis)
+
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabase';
 import { useManagement } from '../lib/managementContext';
@@ -101,12 +104,12 @@ interface FoerderCaseEventRow {
   created_at: string;
 }
 
-const TIER_LABELS: Record<string, { label: string; color: string; priceHint: string }> = {
-  demo: { label: 'DEMO', color: '#94a3b8', priceHint: '0 € Test' },
-  bronze: { label: 'BRONZE (1 Firma)', color: '#d97706', priceHint: '250 € / 125 € Aktion' },
-  silber: { label: 'SILBER (3 Firmen)', color: '#cbd5e1', priceHint: '450 € / 225 € Aktion' },
-  gold: { label: 'GOLD (10 Firmen)', color: '#facc15', priceHint: '750 € / 375 € Aktion' },
-  enterprise: { label: 'ENTERPRISE / BYOK', color: '#38bdf8', priceHint: 'Individuell' },
+const TIER_LABELS: Record<string, { label: string; priceHint: string; isAlert?: boolean }> = {
+  demo: { label: 'DEMO', priceHint: '0 € Test' },
+  bronze: { label: 'BRONZE (1 Firma)', priceHint: '250 € / 125 € Aktion' },
+  silber: { label: 'SILBER (3 Firmen)', priceHint: '450 € / 225 € Aktion' },
+  gold: { label: 'GOLD (10 Firmen)', priceHint: '750 € / 375 € Aktion' },
+  enterprise: { label: 'ENTERPRISE / BYOK', priceHint: 'Individuell' },
 };
 
 const ADDON_METRIC_LABELS: Record<string, string> = {
@@ -119,21 +122,32 @@ const ADDON_METRIC_LABELS: Record<string, string> = {
 };
 
 const saasStyles = `
-  .sc-wrap { padding: 2rem; background: #111827; border-radius: 16px; min-height: 74vh; color: #f9fafb; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); border-top: 4px solid #f59e0b; }
-  .sc-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; }
-  .sc-tabs { display: flex; gap: 0.55rem; flex-wrap: wrap; margin: 1.25rem 0; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.85rem; }
-  .sc-tab { padding: 0.55rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.84rem; cursor: pointer; background: rgba(31,41,55,0.65); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); }
-  .sc-tab-active { background: #d97706; color: #ffffff; border-color: #fbbf24; }
-  .sc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.8rem; margin-bottom: 1.25rem; }
-  .sc-kpi { padding: 0.9rem 1.05rem; border-radius: 12px; background: rgba(31,41,55,0.6); border: 1px solid rgba(255,255,255,0.08); }
-  .sc-in { padding: 0.52rem 0.75rem; border-radius: 8px; background: #0b0f19; color: #f9fafb; border: 1px solid rgba(255,255,255,0.16); font-size: 0.84rem; box-sizing: border-box; }
-  .sc-btn { padding: 0.52rem 0.95rem; border-radius: 8px; font-weight: 600; font-size: 0.83rem; cursor: pointer; border: 1px solid rgba(255,255,255,0.14); background: #1f2937; color: #e5e7eb; }
-  .sc-btn-pri { background: #d97706; color: #fff; border: none; font-weight: 700; }
-  .sc-chip { padding: 0.32rem 0.65rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; background: #111827; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14); }
-  .sc-card { padding: 1.1rem 1.25rem; border-radius: 12px; background: #1f2937; border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 0.7rem; }
+  .sc-wrap { padding: 1.75rem; background: var(--mgmt-surface, #FDFCF9); border: 1px solid var(--mgmt-border, #D6DCE5); border-top: 4px solid var(--mgmt-blue, #0F3D6E); border-radius: 14px; min-height: 74vh; color: var(--mgmt-text, #121722); box-shadow: var(--mgmt-shadow, 0 2px 10px rgba(18,23,34,0.06)); }
+  .sc-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.8rem; }
+  .sc-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1.2rem 0; border-bottom: 1px solid var(--mgmt-border, #D6DCE5); padding-bottom: 0.85rem; }
+  .sc-tab { padding: 0.52rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.84rem; cursor: pointer; background: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-muted, #475569); border: 1px solid var(--mgmt-border, #D6DCE5); transition: all 0.16s ease; }
+  .sc-tab:hover { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .sc-tab-active { background: var(--mgmt-blue, #0F3D6E); color: #FDFCF9; border-color: var(--mgmt-blue, #0F3D6E); }
+  .sc-tab-active:hover { background: #0B2E54; color: #FDFCF9; border-color: #0B2E54; }
+  .sc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.8rem; margin-bottom: 1.2rem; }
+  .sc-kpi { padding: 0.9rem 1.05rem; border-radius: 12px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); }
+  .sc-kpi-alert { background: var(--mgmt-orange-soft, #FFF7ED); border-color: rgba(194,65,12,0.4); }
+  .sc-in { padding: 0.52rem 0.75rem; border-radius: 8px; background: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-text, #121722); border: 1px solid var(--mgmt-border, #D6DCE5); font-size: 0.84rem; box-sizing: border-box; }
+  .sc-btn { padding: 0.52rem 0.92rem; border-radius: 8px; font-weight: 600; font-size: 0.83rem; cursor: pointer; border: 1px solid var(--mgmt-border, #D6DCE5); background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); transition: all 0.16s ease; }
+  .sc-btn:hover { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .sc-btn-pri { background: var(--mgmt-blue, #0F3D6E); color: #FDFCF9; border-color: var(--mgmt-blue, #0F3D6E); font-weight: 700; }
+  .sc-btn-pri:hover { background: #0B2E54; border-color: #0B2E54; color: #FDFCF9; }
+  .sc-chip { padding: 0.3rem 0.65rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); border: 1px solid var(--mgmt-border, #D6DCE5); transition: all 0.14s ease; }
+  .sc-chip:hover { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .sc-chip-pri { background: var(--mgmt-blue-soft, #EBF4FC); color: var(--mgmt-blue, #0F3D6E); border-color: var(--mgmt-blue, #0F3D6E); font-weight: 700; }
+  .sc-chip-alert { color: var(--mgmt-orange, #C2410C); border-color: rgba(194,65,12,0.4); }
+  .sc-chip-alert:hover { background: var(--mgmt-orange-soft, #FFF7ED); border-color: var(--mgmt-orange, #C2410C); color: var(--mgmt-orange, #C2410C); }
+  .sc-card { padding: 1.05rem 1.2rem; border-radius: 12px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); display: flex; flex-direction: column; gap: 0.7rem; }
   .sc-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 0.65rem; }
-  .sc-meter { padding: 0.6rem 0.75rem; border-radius: 8px; background: rgba(15,23,42,0.75); border: 1px solid rgba(255,255,255,0.06); font-size: 0.78rem; }
-  .sc-in:focus-visible, .sc-btn:focus-visible, .sc-chip:focus-visible, .sc-tab:focus-visible { outline: 2px solid #00E5FF !important; outline-offset: 2px !important; }
+  .sc-meter { padding: 0.65rem 0.8rem; border-radius: 8px; background: var(--mgmt-surface, #FDFCF9); border: 1px solid var(--mgmt-border, #D6DCE5); font-size: 0.78rem; }
+  .sc-badge { padding: 0.16rem 0.55rem; border-radius: 6px; font-size: 0.73rem; font-weight: 700; background: var(--mgmt-blue-soft, #EBF4FC); color: var(--mgmt-blue, #0F3D6E); border: 1px solid var(--mgmt-border, #D6DCE5); }
+  .sc-badge-alert { background: var(--mgmt-orange-soft, #FFF7ED); color: var(--mgmt-orange, #C2410C); border-color: rgba(194,65,12,0.4); }
+  .sc-in:focus-visible, .sc-btn:focus-visible, .sc-chip:focus-visible, .sc-tab:focus-visible { outline: 2px solid var(--mgmt-focus, #0F3D6E) !important; outline-offset: 2px !important; }
 `;
 
 function formatEur(val: number): string {
@@ -241,8 +255,10 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
     return (
       <div className="fade-in sc-wrap">
         <style>{saasStyles}</style>
-        <h2 style={{ margin: 0, color: '#fbbf24' }}>🔒 Nur im SONAR HQ-Workspace verfügbar</h2>
-        <p style={{ color: '#9ca3af', marginTop: '0.75rem' }}>
+        <h2 style={{ margin: 0, color: 'var(--mgmt-orange, #C2410C)' }}>
+          Nur im SONAR HQ-Workspace verfügbar
+        </h2>
+        <p style={{ color: 'var(--mgmt-muted, #475569)', marginTop: '0.75rem' }}>
           Die globale SaaS-Mandanten-, Slot- und Zusatzpaket-Steuerung ist exklusiv für die HQ-Owner
           freigeschaltet.
         </p>
@@ -267,7 +283,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
       });
       if (error) throw error;
       setFeedbackMsg(
-        `✓ Tarif für "${row.company_name || row.account_email}" auf ${draft.tier.toUpperCase()} umgestellt.`
+        `Tarif für "${row.company_name || row.account_email}" auf ${draft.tier.toUpperCase()} umgestellt.`
       );
       await loadSnapshot();
       onDataChanged?.();
@@ -301,8 +317,8 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
       if (error) throw error;
       setFeedbackMsg(
         resolveTicketId
-          ? `✓ +1 Firmen-Slot für "${label}" freigeschaltet und Support-Ticket geschlossen.`
-          : `✓ Firmen-Slots für "${label}" um ${delta > 0 ? `+${delta}` : delta} angepasst.`
+          ? `+1 Firmen-Slot für "${label}" freigeschaltet und Support-Ticket geschlossen.`
+          : `Firmen-Slots für "${label}" um ${delta > 0 ? `+${delta}` : delta} angepasst.`
       );
       await loadSnapshot();
       onDataChanged?.();
@@ -327,7 +343,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
         })
         .eq('id', ticket.id);
       if (error) throw error;
-      setFeedbackMsg(`✓ Ticket "${ticket.subject}" als erledigt markiert.`);
+      setFeedbackMsg(`Ticket "${ticket.subject}" als erledigt markiert.`);
       await loadSnapshot();
       onDataChanged?.();
     } catch (err: unknown) {
@@ -350,7 +366,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
       if (error) throw error;
       const invNr = data?.rechnungs_nummer ? ` (Beleg ${data.rechnungs_nummer})` : '';
       setFeedbackMsg(
-        `✓ Zusatzpaket für ${order.user_email || order.user_id} auf "invoiced" gesetzt${invNr}.`
+        `Zusatzpaket für ${order.user_email || order.user_id} auf "invoiced" gesetzt${invNr}.`
       );
       await loadSnapshot();
       onDataChanged?.();
@@ -380,7 +396,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
         p_price_per_case_eur: Number(d.price_per_case_eur ?? row.price_per_case_eur),
       });
       if (error) throw error;
-      setFeedbackMsg(`✓ Lizenz- & Seat-Parameter für "${row.kanzlei_name}" gespeichert.`);
+      setFeedbackMsg(`Lizenz- & Seat-Parameter für "${row.kanzlei_name}" gespeichert.`);
       await loadSnapshot();
       onDataChanged?.();
     } catch (err: unknown) {
@@ -402,7 +418,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
       });
       if (error) throw error;
       const invNr = data?.rechnungs_nummer ? ` (Beleg ${data.rechnungs_nummer})` : '';
-      setFeedbackMsg(`✓ Förderfall-Gebühr für "${ev.kanzlei_name}" abgerechnet${invNr}.`);
+      setFeedbackMsg(`Förderfall-Gebühr für "${ev.kanzlei_name}" abgerechnet${invNr}.`);
       await loadSnapshot();
       onDataChanged?.();
     } catch (err: unknown) {
@@ -456,56 +472,63 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
 
       <div className="sc-between">
         <div>
-          <h2 style={{ margin: 0, color: '#fbbf24', fontSize: '1.7rem' }}>
-            🏢 SaaS-Mandanten, Firmen-Slots, Zusatzpakete &amp; Berater-Lizenzen
+          <h2 style={{ margin: 0, color: 'var(--mgmt-blue, #0F3D6E)', fontSize: '1.5rem', fontWeight: 700 }}>
+            SaaS-Mandanten, Firmen-Slots, Zusatzpakete &amp; Berater-Lizenzen
           </h2>
-          <span style={{ fontSize: '0.8rem', color: '#9ca3af', fontFamily: 'monospace' }}>
+          <span style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>
             Zentrale Lizenz-, Kontingent- &amp; Abrechnungs-Steuerung (SONAR Cockpit &amp; Fördercockpit)
           </span>
         </div>
         <button type="button" className="sc-btn" onClick={loadSnapshot}>
-          ↻ Live-Daten aktualisieren
+          Live-Daten aktualisieren
         </button>
       </div>
 
       {/* KPIs */}
-      <div className="sc-kpis" style={{ marginTop: '1.25rem' }}>
+      <div className="sc-kpis" style={{ marginTop: '1.2rem' }}>
         <div className="sc-kpi">
-          <div style={{ fontSize: '0.74rem', color: '#9ca3af', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
             Cockpit-Mandanten (Aktiv / Gesamt)
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#fbbf24', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--mgmt-blue, #0F3D6E)', marginTop: '0.2rem' }}>
             {paidCockpitCount} / {cockpitTenants.length}
           </div>
         </div>
-        <div className="sc-kpi">
-          <div style={{ fontSize: '0.74rem', color: '#9ca3af', textTransform: 'uppercase' }}>
+        <div className={`sc-kpi ${openSlotTicketCount > 0 ? 'sc-kpi-alert' : ''}`}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
             Offene Slot- &amp; Upgrade-Tickets
           </div>
           <div
             style={{
               fontSize: '1.45rem',
               fontWeight: 800,
-              color: openSlotTicketCount > 0 ? '#f43f5e' : '#4ade80',
+              color: openSlotTicketCount > 0 ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)',
               marginTop: '0.2rem',
             }}
           >
             {tickets.length} ({openSlotTicketCount} Slot)
           </div>
         </div>
-        <div className="sc-kpi">
-          <div style={{ fontSize: '0.74rem', color: '#9ca3af', textTransform: 'uppercase' }}>
+        <div className={`sc-kpi ${pendingAddonOrders.length > 0 ? 'sc-kpi-alert' : ''}`}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
             Offene Zusatzpakete (netto)
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#38bdf8', marginTop: '0.2rem' }}>
+          <div
+            style={{
+              fontSize: '1.45rem',
+              fontWeight: 800,
+              color: pendingAddonOrders.length > 0 ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)',
+              marginTop: '0.2rem',
+            }}
+          >
             {formatEur(pendingAddonEur)} € ({pendingAddonOrders.length})
           </div>
         </div>
         <div className="sc-kpi">
-          <div style={{ fontSize: '0.74rem', color: '#9ca3af', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
             Externe Förderberater-SaaS
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#a78bfa', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--mgmt-blue, #0F3D6E)', marginTop: '0.2rem' }}>
             {externalFoerderCount} (+ Patient 0)
           </div>
         </div>
@@ -518,28 +541,28 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
           className={`sc-tab ${subTab === 'cockpit' ? 'sc-tab-active' : ''}`}
           onClick={() => setSubTab('cockpit')}
         >
-          🏢 Cockpit-Tarife &amp; Firmen-Slots ({cockpitTenants.length})
+          Cockpit-Tarife &amp; Firmen-Slots ({cockpitTenants.length})
         </button>
         <button
           type="button"
           className={`sc-tab ${subTab === 'tickets' ? 'sc-tab-active' : ''}`}
           onClick={() => setSubTab('tickets')}
         >
-          🎫 Slot- &amp; Upgrade-Anfragen ({tickets.length})
+          Slot- &amp; Upgrade-Anfragen ({tickets.length})
         </button>
         <button
           type="button"
           className={`sc-tab ${subTab === 'addons' ? 'sc-tab-active' : ''}`}
           onClick={() => setSubTab('addons')}
         >
-          📦 Zusatzpakete 39€/15€/19€ ({pendingAddonOrders.length} offen)
+          Zusatzpakete 39€/15€/19€ ({pendingAddonOrders.length} offen)
         </button>
         <button
           type="button"
           className={`sc-tab ${subTab === 'foerder' ? 'sc-tab-active' : ''}`}
           onClick={() => setSubTab('foerder')}
         >
-          🏛️ Förderberater-SaaS ({foerderTenants.length})
+          Förderberater-SaaS ({foerderTenants.length})
         </button>
       </div>
 
@@ -549,10 +572,11 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
             marginBottom: '1rem',
             padding: '0.75rem 1rem',
             borderRadius: '10px',
-            background: 'rgba(16,185,129,0.16)',
-            border: '1px solid rgba(16,185,129,0.4)',
-            color: '#6ee7b7',
+            background: 'var(--mgmt-blue-soft, #EBF4FC)',
+            border: '1px solid var(--mgmt-blue, #0F3D6E)',
+            color: 'var(--mgmt-blue, #0F3D6E)',
             fontSize: '0.86rem',
+            fontWeight: 600,
           }}
         >
           {feedbackMsg}
@@ -566,10 +590,11 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
             marginBottom: '1rem',
             padding: '0.75rem 1rem',
             borderRadius: '10px',
-            background: 'rgba(239,68,68,0.18)',
-            border: '1px solid rgba(239,68,68,0.45)',
-            color: '#fca5a5',
+            background: 'var(--mgmt-orange-soft, #FFF7ED)',
+            border: '1px solid var(--mgmt-orange, #C2410C)',
+            color: 'var(--mgmt-orange, #C2410C)',
             fontSize: '0.86rem',
+            fontWeight: 600,
           }}
         >
           {errorMsg}
@@ -577,7 +602,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
       )}
 
       {loading ? (
-        <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af' }}>
+        <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--mgmt-muted, #475569)' }}>
           Lade SaaS-Mandanten &amp; Kontingente...
         </div>
       ) : subTab === 'cockpit' ? (
@@ -590,7 +615,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
               style={{ flex: 1, minWidth: '220px' }}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="🔍 E-Mail, Firma oder Ansprechpartner suchen..."
+              placeholder="E-Mail, Firma oder Ansprechpartner suchen..."
             />
             <select className="sc-in" value={tierFilter} onChange={(e) => setTierFilter(e.target.value)}>
               <option value="all">Alle Tarife</option>
@@ -599,7 +624,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
               <option value="silber">Silber (3 Firmen)</option>
               <option value="gold">Gold (10 Firmen)</option>
               <option value="enterprise">Enterprise / BYOK</option>
-              <option value="grace_active">⚠ Aktiver 0-€-Kulanzpuffer</option>
+              <option value="grace_active">Aktiver 0-€-Kulanzpuffer</option>
             </select>
           </div>
 
@@ -609,7 +634,6 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                 c.is_unlimited || PROTECTED_OWNER_EMAILS.has(String(c.account_email || '').toLowerCase());
               const tierInfo = TIER_LABELS[c.tier_id] || {
                 label: String(c.tier_id || 'demo').toUpperCase(),
-                color: '#cbd5e1',
                 priceHint: '',
               };
               const totalCompanyLimit = Number(c.max_companies || 1) + Number(c.extra_company_slots || 0);
@@ -627,59 +651,32 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                 <div
                   key={c.user_id}
                   className="sc-card"
-                  style={{ borderLeft: `4px solid ${isOwnerProtected ? '#22c55e' : tierInfo.color}` }}
+                  style={{
+                    borderLeft: `4px solid ${
+                      anyGrace ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)'
+                    }`,
+                  }}
                 >
                   <div className="sc-between">
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
-                        <strong style={{ fontSize: '1.02rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '1.02rem', color: 'var(--mgmt-text, #121722)' }}>
                           {c.company_name || c.account_email}
                         </strong>
-                        <span
-                          style={{
-                            padding: '0.16rem 0.55rem',
-                            borderRadius: '6px',
-                            fontSize: '0.73rem',
-                            fontWeight: 800,
-                            background: 'rgba(255,255,255,0.08)',
-                            color: isOwnerProtected ? '#4ade80' : tierInfo.color,
-                          }}
-                        >
-                          {isOwnerProtected ? '👑 HQ OWNER (UNLIMITIERT)' : tierInfo.label}
+                        <span className="sc-badge">
+                          {isOwnerProtected ? 'HQ OWNER (UNLIMITIERT)' : tierInfo.label}
                         </span>
                         {c.promo_50pct_active && (
-                          <span
-                            style={{
-                              padding: '0.16rem 0.5rem',
-                              borderRadius: '6px',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              background: 'rgba(16,185,129,0.18)',
-                              color: '#6ee7b7',
-                            }}
-                          >
-                            -50% Startvorteil aktiv
-                          </span>
+                          <span className="sc-badge">-50% Startvorteil aktiv</span>
                         )}
                         {anyGrace && (
-                          <span
-                            style={{
-                              padding: '0.16rem 0.5rem',
-                              borderRadius: '6px',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              background: 'rgba(245,158,11,0.22)',
-                              color: '#fde047',
-                            }}
-                          >
-                            ⚡ 0-€-Kulanzpuffer aktiv
-                          </span>
+                          <span className="sc-badge sc-badge-alert">0-€-Kulanzpuffer aktiv</span>
                         )}
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: '#9ca3af', marginTop: '0.2rem' }}>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)', marginTop: '0.2rem' }}>
                         {c.account_email}
-                        {c.contact_person ? ` • Kontakt: ${c.contact_person}` : ''}
-                        {c.phone ? ` • 📞 ${c.phone}` : ''}
+                        {c.contact_person ? ` · Kontakt: ${c.contact_person}` : ''}
+                        {c.phone ? ` · Tel: ${c.phone}` : ''}
                       </div>
                     </div>
 
@@ -689,6 +686,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                         <select
                           aria-label="Ziel-Tarif wählen"
                           className="sc-in"
+                          style={{ background: 'var(--mgmt-surface, #FDFCF9)' }}
                           value={draft.tier}
                           onChange={(e) =>
                             setTierDrafts((prev) => ({
@@ -703,7 +701,16 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                           <option value="gold">Gold (750 € / 10 Firmen)</option>
                           <option value="enterprise">Enterprise / BYOK</option>
                         </select>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.76rem', color: '#cbd5e1' }}>
+                        <label
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.3rem',
+                            fontSize: '0.76rem',
+                            color: 'var(--mgmt-muted, #475569)',
+                            cursor: 'pointer',
+                          }}
+                        >
                           <input
                             type="checkbox"
                             checked={draft.promo}
@@ -732,13 +739,13 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                   <div className="sc-meters">
                     <div className="sc-meter">
                       <div className="sc-between">
-                        <span style={{ color: '#9ca3af' }}>Firmen-Slots (ohne Privat):</span>
-                        <strong style={{ color: '#fbbf24' }}>
+                        <span style={{ color: 'var(--mgmt-muted, #475569)' }}>Firmen-Slots (ohne Privat):</span>
+                        <strong style={{ color: 'var(--mgmt-blue, #0F3D6E)' }}>
                           {isOwnerProtected ? `${c.used_companies} / ∞` : `${c.used_companies} / ${totalCompanyLimit}`}
                         </strong>
                       </div>
                       <div className="sc-between" style={{ marginTop: '0.4rem' }}>
-                        <span style={{ fontSize: '0.72rem', color: '#6b7280' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)' }}>
                           Basis {c.max_companies} + Extra {c.extra_company_slots}
                         </span>
                         {!isOwnerProtected && (
@@ -746,7 +753,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                             {c.extra_company_slots > 0 && (
                               <button
                                 type="button"
-                                className="sc-chip"
+                                className="sc-chip sc-chip-alert"
                                 disabled={busyKey === `slot:${c.user_id}`}
                                 onClick={() =>
                                   handleAdjustSlots(c.user_id, c.company_name || c.account_email, -1)
@@ -757,8 +764,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                             )}
                             <button
                               type="button"
-                              className="sc-chip"
-                              style={{ color: '#6ee7b7', borderColor: 'rgba(16,185,129,0.45)' }}
+                              className="sc-chip sc-chip-pri"
                               disabled={busyKey === `slot:${c.user_id}`}
                               onClick={() =>
                                 handleAdjustSlots(c.user_id, c.company_name || c.account_email, 1)
@@ -773,46 +779,67 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
 
                     <div className="sc-meter">
                       <div className="sc-between">
-                        <span style={{ color: '#9ca3af' }}>War-Room-Fälle:</span>
+                        <span style={{ color: 'var(--mgmt-muted, #475569)' }}>War-Room-Fälle:</span>
                         <strong>
                           {isOwnerProtected
                             ? `${c.warroom_used} / ∞`
                             : `${c.warroom_used} / ${c.warroom_limit + c.extra_warroom_credits}`}
                         </strong>
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: '#6b7280', marginTop: '0.35rem' }}>
+                      <div
+                        style={{
+                          fontSize: '0.72rem',
+                          color: c.warroom_grace_unlocked ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-muted, #475569)',
+                          marginTop: '0.35rem',
+                          fontWeight: c.warroom_grace_unlocked ? 700 : 400,
+                        }}
+                      >
                         Extra-Credits: +{c.extra_warroom_credits}
-                        {c.warroom_grace_unlocked ? ' • Kulanz aktiv' : ''}
+                        {c.warroom_grace_unlocked ? ' · Kulanz aktiv' : ''}
                       </div>
                     </div>
 
                     <div className="sc-meter">
                       <div className="sc-between">
-                        <span style={{ color: '#9ca3af' }}>KI-Scans:</span>
+                        <span style={{ color: 'var(--mgmt-muted, #475569)' }}>KI-Scans:</span>
                         <strong>
                           {isOwnerProtected
                             ? `${c.scans_used} / ∞`
                             : `${c.scans_used} / ${c.scan_limit + c.extra_scan_credits}`}
                         </strong>
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: '#6b7280', marginTop: '0.35rem' }}>
+                      <div
+                        style={{
+                          fontSize: '0.72rem',
+                          color: c.scan_grace_unlocked ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-muted, #475569)',
+                          marginTop: '0.35rem',
+                          fontWeight: c.scan_grace_unlocked ? 700 : 400,
+                        }}
+                      >
                         Extra-Credits: +{c.extra_scan_credits}
-                        {c.scan_grace_unlocked ? ' • Kulanz aktiv' : ''}
+                        {c.scan_grace_unlocked ? ' · Kulanz aktiv' : ''}
                       </div>
                     </div>
 
                     <div className="sc-meter">
                       <div className="sc-between">
-                        <span style={{ color: '#9ca3af' }}>Cloud-Fax-Seiten:</span>
+                        <span style={{ color: 'var(--mgmt-muted, #475569)' }}>Cloud-Fax-Seiten:</span>
                         <strong>
                           {isOwnerProtected
                             ? `${c.fax_pages_used} / ∞`
                             : `${c.fax_pages_used} / ${c.fax_pages_limit + c.extra_fax_pages_credits}`}
                         </strong>
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: '#6b7280', marginTop: '0.35rem' }}>
+                      <div
+                        style={{
+                          fontSize: '0.72rem',
+                          color: c.fax_pages_grace_unlocked ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-muted, #475569)',
+                          marginTop: '0.35rem',
+                          fontWeight: c.fax_pages_grace_unlocked ? 700 : 400,
+                        }}
+                      >
                         Extra-Credits: +{c.extra_fax_pages_credits}
-                        {c.fax_pages_grace_unlocked ? ' • Kulanz aktiv' : ''}
+                        {c.fax_pages_grace_unlocked ? ' · Kulanz aktiv' : ''}
                       </div>
                     </div>
                   </div>
@@ -824,7 +851,16 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
       ) : subTab === 'tickets' ? (
         /* TAB 2: OFFENE FIRMEN-SLOT- & UPGRADE-ANFRAGEN AUS SUPPORT_TICKETS */
         tickets.length === 0 ? (
-          <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af', background: 'rgba(31,41,55,0.4)', borderRadius: '12px' }}>
+          <div
+            style={{
+              padding: '2.5rem',
+              textAlign: 'center',
+              color: 'var(--mgmt-muted, #475569)',
+              background: 'var(--mgmt-bg, #F4F3EE)',
+              border: '1px solid var(--mgmt-border, #D6DCE5)',
+              borderRadius: '12px',
+            }}
+          >
             Aktuell keine offenen Slot- oder Upgrade-Tickets vorhanden.
           </div>
         ) : (
@@ -838,22 +874,34 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                 <div
                   key={t.id}
                   className="sc-card"
-                  style={{ borderLeft: `4px solid ${isSlotRequest ? '#f59e0b' : '#38bdf8'}` }}
+                  style={{
+                    borderLeft: `4px solid ${
+                      isSlotRequest ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)'
+                    }`,
+                  }}
                 >
                   <div className="sc-between">
                     <div>
                       <span
+                        className={`sc-badge ${isSlotRequest ? 'sc-badge-alert' : ''}`}
+                        style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                      >
+                        {t.ticket_type.toUpperCase()}
+                      </span>
+                      <span
                         style={{
+                          marginLeft: '0.55rem',
                           fontSize: '0.74rem',
-                          fontWeight: 800,
-                          color: isSlotRequest ? '#fbbf24' : '#7dd3fc',
-                          fontFamily: 'monospace',
+                          color: 'var(--mgmt-muted, #475569)',
+                          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                         }}
                       >
-                        [{t.ticket_type.toUpperCase()}] • {new Date(t.created_at).toLocaleString('de-DE')}
+                        {new Date(t.created_at).toLocaleString('de-DE')}
                       </span>
-                      <div style={{ fontSize: '1rem', fontWeight: 700, marginTop: '0.2rem' }}>{t.subject}</div>
-                      <div style={{ fontSize: '0.82rem', color: '#cbd5e1', marginTop: '0.15rem' }}>
+                      <div style={{ fontSize: '1rem', fontWeight: 700, marginTop: '0.3rem', color: 'var(--mgmt-text, #121722)' }}>
+                        {t.subject}
+                      </div>
+                      <div style={{ fontSize: '0.82rem', color: 'var(--mgmt-muted, #475569)', marginTop: '0.15rem' }}>
                         {t.user_firma || t.user_name || t.user_email} ({t.user_email})
                       </div>
                     </div>
@@ -865,17 +913,12 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                           disabled={busyKey === `ticket:${t.id}`}
                           className="sc-btn sc-btn-pri"
                           onClick={() =>
-                            handleAdjustSlots(
-                              t.user_id,
-                              t.user_firma || t.user_email,
-                              1,
-                              t.id
-                            )
+                            handleAdjustSlots(t.user_id, t.user_firma || t.user_email, 1, t.id)
                           }
                         >
                           {busyKey === `ticket:${t.id}`
                             ? 'Schaltet frei...'
-                            : '✓ +1 Firmen-Slot freigeben & Ticket lösen'}
+                            : '+1 Firmen-Slot freigeben & Ticket lösen'}
                         </button>
                       )}
                       <button
@@ -884,7 +927,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                         className="sc-btn"
                         onClick={() => handleCloseTicketOnly(t)}
                       >
-                        ✓ Erledigt
+                        Erledigt
                       </button>
                     </div>
                   </div>
@@ -897,9 +940,10 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
         /* TAB 3: KONSOLIDIERTE ZUSATZPAKET-STEUERUNG (TENANT_QUOTA_ADDON_ORDERS) */
         <>
           <div className="sc-between" style={{ marginBottom: '1rem' }}>
-            <div style={{ fontSize: '0.83rem', color: '#cbd5e1' }}>
-              Verbindlicher 3er-Katalog: <strong>+10 Fälle = 39 €</strong> •{' '}
-              <strong>+100 KI-Scans = 15 €</strong> • <strong>+100 Cloud-Fax-Seiten = 19 €</strong> (netto)
+            <div style={{ fontSize: '0.83rem', color: 'var(--mgmt-muted, #475569)' }}>
+              Verbindlicher 3er-Katalog: <strong style={{ color: 'var(--mgmt-text, #121722)' }}>+10 Fälle = 39 €</strong> ·{' '}
+              <strong style={{ color: 'var(--mgmt-text, #121722)' }}>+100 KI-Scans = 15 €</strong> ·{' '}
+              <strong style={{ color: 'var(--mgmt-text, #121722)' }}>+100 Cloud-Fax-Seiten = 19 €</strong> (netto)
             </div>
             <select
               className="sc-in"
@@ -917,7 +961,16 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
           </div>
 
           {filteredAddons.length === 0 ? (
-            <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af', background: 'rgba(31,41,55,0.4)', borderRadius: '12px' }}>
+            <div
+              style={{
+                padding: '2.5rem',
+                textAlign: 'center',
+                color: 'var(--mgmt-muted, #475569)',
+                background: 'var(--mgmt-bg, #F4F3EE)',
+                border: '1px solid var(--mgmt-border, #D6DCE5)',
+                borderRadius: '12px',
+              }}
+            >
               Keine Zusatzpaket-Buchungen in dieser Ansicht vorhanden.
             </div>
           ) : (
@@ -928,36 +981,42 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                   <div
                     key={a.id}
                     className="sc-card"
-                    style={{ borderLeft: `4px solid ${isPending ? '#fbbf24' : '#4ade80'}` }}
+                    style={{
+                      borderLeft: `4px solid ${
+                        isPending ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)'
+                      }`,
+                    }}
                   >
                     <div className="sc-between">
                       <div>
-                        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                          <strong>
+                        <div style={{ display: 'flex', gap: '0.55rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                          <strong style={{ color: 'var(--mgmt-text, #121722)' }}>
                             {ADDON_METRIC_LABELS[a.metric] || `+${a.credits_added} ${a.metric}`}
                           </strong>
                           <span
+                            className={`sc-badge ${isPending ? 'sc-badge-alert' : ''}`}
+                            style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                          >
+                            {a.billing_status}
+                          </span>
+                          <span
                             style={{
                               fontSize: '0.74rem',
-                              fontWeight: 700,
-                              color: isPending ? '#fbbf24' : '#4ade80',
-                              fontFamily: 'monospace',
+                              color: 'var(--mgmt-muted, #475569)',
+                              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                             }}
                           >
-                            ● {a.billing_status}
-                          </span>
-                          <span style={{ fontSize: '0.74rem', color: '#9ca3af', fontFamily: 'monospace' }}>
                             {new Date(a.created_at).toLocaleString('de-DE')}
                           </span>
                         </div>
-                        <div style={{ fontSize: '0.82rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
+                        <div style={{ fontSize: '0.82rem', color: 'var(--mgmt-muted, #475569)', marginTop: '0.2rem' }}>
                           Mandant: {a.company_name ? `${a.company_name} (${a.user_email})` : a.user_email || a.user_id}
-                          {a.tier_id ? ` • Tarif: ${a.tier_id.toUpperCase()}` : ''}
+                          {a.tier_id ? ` · Tarif: ${a.tier_id.toUpperCase()}` : ''}
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                        <strong style={{ fontSize: '1.05rem', color: '#ffffff' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '1.05rem', color: 'var(--mgmt-text, #121722)' }}>
                           {formatEur(Number(a.price_eur_net))} € netto
                         </strong>
                         {isPending && (
@@ -970,7 +1029,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                             >
                               {busyKey === `addon:${a.id}`
                                 ? 'Erstellt...'
-                                : '✓ Abrechnen (+ ZUGFeRD-Beleg)'}
+                                : 'Abrechnen (+ ZUGFeRD-Beleg)'}
                             </button>
                             <button
                               type="button"
@@ -978,7 +1037,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                               className="sc-chip"
                               onClick={() => handleInvoiceAddonOrder(a, false)}
                             >
-                              Nur Status → invoiced
+                              Nur Status: invoiced
                             </button>
                           </>
                         )}
@@ -996,40 +1055,44 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             {foerderTenants.map((ft) => {
               const isPatientZero = ft.id === PATIENT_ZERO_TENANT_ID || ft.is_unlimited;
+              const isAlertStatus = ['past_due', 'suspended', 'cancelled'].includes(ft.license_status);
               const d = foerderDrafts[ft.id] || {};
 
               return (
                 <div
                   key={ft.id}
                   className="sc-card"
-                  style={{ borderLeft: `4px solid ${isPatientZero ? '#22c55e' : '#a78bfa'}` }}
+                  style={{
+                    borderLeft: `4px solid ${
+                      isAlertStatus ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)'
+                    }`,
+                  }}
                 >
                   <div className="sc-between">
                     <div>
-                      <div style={{ display: 'flex', gap: '0.55rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <strong style={{ fontSize: '1.02rem' }}>{ft.kanzlei_name}</strong>
+                      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '1.02rem', color: 'var(--mgmt-text, #121722)' }}>
+                          {ft.kanzlei_name}
+                        </strong>
+                        <span className={`sc-badge ${isAlertStatus ? 'sc-badge-alert' : ''}`}>
+                          {isPatientZero
+                            ? 'PATIENT 0 / HQ (UNLIMITIERT)'
+                            : `${String(ft.plan_tier).toUpperCase()} · ${ft.license_status}`}
+                        </span>
                         <span
                           style={{
-                            fontSize: '0.73rem',
-                            padding: '0.15rem 0.5rem',
-                            borderRadius: '6px',
-                            background: 'rgba(255,255,255,0.08)',
-                            color: isPatientZero ? '#4ade80' : '#c4b5fd',
-                            fontWeight: 800,
+                            fontSize: '0.75rem',
+                            color: 'var(--mgmt-muted, #475569)',
+                            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                           }}
                         >
-                          {isPatientZero
-                            ? '⭐ PATIENT 0 / HQ (UNLIMITIERT)'
-                            : `${String(ft.plan_tier).toUpperCase()} • ${ft.license_status}`}
-                        </span>
-                        <span style={{ fontSize: '0.75rem', color: '#9ca3af', fontFamily: 'monospace' }}>
                           ?berater={ft.slug}
                         </span>
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: '#9ca3af', marginTop: '0.2rem' }}>
-                        Inhaber: {ft.inhaber_name || '-'} • {ft.email} • Belegte Seats:{' '}
-                        <strong>{ft.active_seats}</strong> • Genutzte Fälle:{' '}
-                        <strong>{ft.used_cases_count}</strong>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)', marginTop: '0.2rem' }}>
+                        Inhaber: {ft.inhaber_name || '-'} · {ft.email} · Belegte Seats:{' '}
+                        <strong style={{ color: 'var(--mgmt-text, #121722)' }}>{ft.active_seats}</strong> · Genutzte Fälle:{' '}
+                        <strong style={{ color: 'var(--mgmt-text, #121722)' }}>{ft.used_cases_count}</strong>
                       </div>
                     </div>
 
@@ -1054,10 +1117,12 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                       }}
                     >
                       <div>
-                        <div style={{ fontSize: '0.7rem', color: '#9ca3af' }}>Tarif</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', marginBottom: '0.2rem', fontWeight: 600 }}>
+                          Tarif
+                        </div>
                         <select
                           className="sc-in"
-                          style={{ width: '100%' }}
+                          style={{ width: '100%', background: 'var(--mgmt-surface, #FDFCF9)' }}
                           value={d.plan_tier ?? ft.plan_tier}
                           onChange={(e) =>
                             setFoerderDrafts((p) => ({
@@ -1073,10 +1138,12 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                         </select>
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.7rem', color: '#9ca3af' }}>Status</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', marginBottom: '0.2rem', fontWeight: 600 }}>
+                          Status
+                        </div>
                         <select
                           className="sc-in"
-                          style={{ width: '100%' }}
+                          style={{ width: '100%', background: 'var(--mgmt-surface, #FDFCF9)' }}
                           value={d.license_status ?? ft.license_status}
                           onChange={(e) =>
                             setFoerderDrafts((p) => ({
@@ -1093,12 +1160,14 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                         </select>
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.7rem', color: '#9ca3af' }}>Inkl. Seats</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', marginBottom: '0.2rem', fontWeight: 600 }}>
+                          Inkl. Seats
+                        </div>
                         <input
                           type="number"
                           min={1}
                           className="sc-in"
-                          style={{ width: '100%' }}
+                          style={{ width: '100%', background: 'var(--mgmt-surface, #FDFCF9)' }}
                           value={d.included_seats ?? ft.included_seats}
                           onChange={(e) =>
                             setFoerderDrafts((p) => ({
@@ -1109,12 +1178,14 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                         />
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.7rem', color: '#9ca3af' }}>Extra Seats</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', marginBottom: '0.2rem', fontWeight: 600 }}>
+                          Extra Seats
+                        </div>
                         <input
                           type="number"
                           min={0}
                           className="sc-in"
-                          style={{ width: '100%' }}
+                          style={{ width: '100%', background: 'var(--mgmt-surface, #FDFCF9)' }}
                           value={d.extra_seats ?? ft.extra_seats}
                           onChange={(e) =>
                             setFoerderDrafts((p) => ({
@@ -1125,12 +1196,14 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                         />
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.7rem', color: '#9ca3af' }}>Inkl. Fälle</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', marginBottom: '0.2rem', fontWeight: 600 }}>
+                          Inkl. Fälle
+                        </div>
                         <input
                           type="number"
                           min={0}
                           className="sc-in"
-                          style={{ width: '100%' }}
+                          style={{ width: '100%', background: 'var(--mgmt-surface, #FDFCF9)' }}
                           value={d.included_cases ?? ft.included_cases}
                           onChange={(e) =>
                             setFoerderDrafts((p) => ({
@@ -1141,12 +1214,14 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                         />
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.7rem', color: '#9ca3af' }}>Extra Fälle</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', marginBottom: '0.2rem', fontWeight: 600 }}>
+                          Extra Fälle
+                        </div>
                         <input
                           type="number"
                           min={0}
                           className="sc-in"
-                          style={{ width: '100%' }}
+                          style={{ width: '100%', background: 'var(--mgmt-surface, #FDFCF9)' }}
                           value={d.extra_case_credits ?? ft.extra_case_credits}
                           onChange={(e) =>
                             setFoerderDrafts((p) => ({
@@ -1157,12 +1232,14 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                         />
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.7rem', color: '#9ca3af' }}>Basis €/Mon.</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', marginBottom: '0.2rem', fontWeight: 600 }}>
+                          Basis €/Mon.
+                        </div>
                         <input
                           type="number"
                           step="0.01"
                           className="sc-in"
-                          style={{ width: '100%' }}
+                          style={{ width: '100%', background: 'var(--mgmt-surface, #FDFCF9)' }}
                           value={d.base_monthly_eur ?? ft.base_monthly_eur}
                           onChange={(e) =>
                             setFoerderDrafts((p) => ({
@@ -1173,12 +1250,14 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                         />
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.7rem', color: '#9ca3af' }}>€/Fall variabel</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', marginBottom: '0.2rem', fontWeight: 600 }}>
+                          €/Fall variabel
+                        </div>
                         <input
                           type="number"
                           step="0.01"
                           className="sc-in"
-                          style={{ width: '100%' }}
+                          style={{ width: '100%', background: 'var(--mgmt-surface, #FDFCF9)' }}
                           value={d.price_per_case_eur ?? ft.price_per_case_eur}
                           onChange={(e) =>
                             setFoerderDrafts((p) => ({
@@ -1197,11 +1276,21 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
 
           {/* Variable Fall-Abrechnungs-Events externer Förderberater */}
           <div>
-            <h3 style={{ margin: '0 0 0.65rem 0', fontSize: '1rem', color: '#c4b5fd' }}>
-              Variable Fall-Ereignisse (`foerder_tenant_case_events`)
+            <h3 style={{ margin: '0 0 0.65rem 0', fontSize: '1rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>
+              Variable Fall-Ereignisse (foerder_tenant_case_events)
             </h3>
             {foerderEvents.length === 0 ? (
-              <div style={{ padding: '1.5rem', textAlign: 'center', color: '#9ca3af', background: 'rgba(31,41,55,0.4)', borderRadius: '10px', fontSize: '0.84rem' }}>
+              <div
+                style={{
+                  padding: '1.5rem',
+                  textAlign: 'center',
+                  color: 'var(--mgmt-muted, #475569)',
+                  background: 'var(--mgmt-bg, #F4F3EE)',
+                  border: '1px solid var(--mgmt-border, #D6DCE5)',
+                  borderRadius: '10px',
+                  fontSize: '0.84rem',
+                }}
+              >
                 Aktuell keine abrechenbaren Förderfall-Events externer SaaS-Berater vorhanden.
               </div>
             ) : (
@@ -1214,13 +1303,15 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                       className="sc-card"
                       style={{
                         padding: '0.85rem 1.1rem',
-                        borderLeft: `4px solid ${isInvoiced ? '#4ade80' : '#fbbf24'}`,
+                        borderLeft: `4px solid ${
+                          isInvoiced ? 'var(--mgmt-blue, #0F3D6E)' : 'var(--mgmt-orange, #C2410C)'
+                        }`,
                       }}
                     >
                       <div className="sc-between">
                         <div style={{ fontSize: '0.84rem' }}>
-                          <strong>{ev.kanzlei_name}</strong> • Event: <code>{ev.event_type}</code> •{' '}
-                          <span style={{ color: '#9ca3af' }}>
+                          <strong>{ev.kanzlei_name}</strong> · Event: <code>{ev.event_type}</code> ·{' '}
+                          <span style={{ color: 'var(--mgmt-muted, #475569)' }}>
                             {new Date(ev.created_at).toLocaleString('de-DE')}
                           </span>
                         </div>
@@ -1230,16 +1321,13 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                             <button
                               type="button"
                               disabled={busyKey === `ev:${ev.id}`}
-                              className="sc-chip"
-                              style={{ color: '#fde047', borderColor: 'rgba(250,204,21,0.45)' }}
+                              className="sc-chip sc-chip-pri"
                               onClick={() => handleBillFoerderCaseEvent(ev, true)}
                             >
-                              ✓ Abrechnen (+ Beleg)
+                              Abrechnen (+ Beleg)
                             </button>
                           ) : (
-                            <span style={{ fontSize: '0.75rem', color: '#4ade80', fontWeight: 700 }}>
-                              ✓ invoiced
-                            </span>
+                            <span className="sc-badge">invoiced</span>
                           )}
                         </div>
                       </div>
