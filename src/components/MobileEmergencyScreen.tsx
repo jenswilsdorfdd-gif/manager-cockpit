@@ -1,5 +1,6 @@
 // src/components/MobileEmergencyScreen.tsx
 // Stufe 6.2d: Mobiler DEFCON-Notfallschalter (öffnet über ?emergency_token=..., scanner-sicher & 4-Stellen-PIN-geschützt)
+// im Papier-Weiß- / Schiefer-Dark- & 3-Farben-Design (0 Emojis)
 
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import { supabase } from '../supabase';
@@ -29,10 +30,50 @@ interface ConsumeResult {
   error?: string;
 }
 
+function getThemePalette() {
+  let isDark = false;
+  if (typeof window !== 'undefined') {
+    try {
+      isDark = window.localStorage.getItem('sonar_mgmt_theme') === 'dark';
+    } catch {
+      isDark = false;
+    }
+  }
+  return isDark
+    ? {
+        bg: '#121722',
+        surface: '#1A2233',
+        border: '#2C3952',
+        text: '#F4F3EE',
+        muted: '#9FB0C8',
+        blue: '#3B82C4',
+        blueSoft: 'rgba(59, 130, 196, 0.16)',
+        orange: '#EA580C',
+        orangeSoft: 'rgba(234, 88, 12, 0.16)',
+        inputBg: '#121722',
+        shadow: '0 10px 28px rgba(0, 0, 0, 0.42)',
+      }
+    : {
+        bg: '#F4F3EE',
+        surface: '#FDFCF9',
+        border: '#D6DCE5',
+        text: '#121722',
+        muted: '#475569',
+        blue: '#0F3D6E',
+        blueSoft: '#EBF4FC',
+        orange: '#C2410C',
+        orangeSoft: '#FFF7ED',
+        inputBg: '#F4F3EE',
+        shadow: '0 6px 22px rgba(18, 23, 34, 0.08)',
+      };
+}
+
 export default function MobileEmergencyScreen({
   token,
   onExitToCockpit,
 }: MobileEmergencyScreenProps) {
+  const palette = getThemePalette();
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [valid, setValid] = useState(false);
@@ -123,17 +164,29 @@ export default function MobileEmergencyScreen({
     }
   };
 
-  const borderColor = done ? '#059669' : valid ? '#ef4444' : '#64748b';
-  const badgeColor = done ? '#6ee7b7' : valid ? '#fca5a5' : '#cbd5e1';
+  const topAccentColor = done ? palette.blue : valid ? palette.orange : palette.border;
+  const badgeColor = done ? palette.blue : valid ? palette.orange : palette.muted;
+
+  const secondaryBtnStyle = {
+    width: '100%',
+    padding: '0.82rem 1rem',
+    borderRadius: '10px',
+    backgroundColor: palette.blue,
+    color: '#FDFCF9',
+    border: `1px solid ${palette.blue}`,
+    fontWeight: 700,
+    fontSize: '0.9rem',
+    cursor: 'pointer',
+  };
 
   return (
     <div
       style={{
         minHeight: '100vh',
         padding: '1.5rem',
-        background: '#0b0f19',
-        color: '#ffffff',
-        fontFamily: 'system-ui, -apple-system, sans-serif',
+        backgroundColor: palette.bg,
+        color: palette.text,
+        fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -144,96 +197,104 @@ export default function MobileEmergencyScreen({
         style={{
           width: '100%',
           maxWidth: '460px',
-          background: '#111827',
-          border: `2px solid ${borderColor}`,
-          borderRadius: '16px',
-          padding: '1.6rem',
-          boxShadow: '0 20px 40px rgba(0,0,0,0.65)',
-          color: '#ffffff',
+          backgroundColor: palette.surface,
+          border: `1px solid ${palette.border}`,
+          borderTop: `4px solid ${topAccentColor}`,
+          borderRadius: '14px',
+          padding: '1.75rem',
+          boxShadow: palette.shadow,
+          color: palette.text,
         }}
       >
         <div
           style={{
             fontSize: '0.72rem',
-            fontWeight: 800,
-            letterSpacing: '0.1em',
+            fontWeight: 700,
+            letterSpacing: '0.08em',
             color: badgeColor,
             textTransform: 'uppercase',
           }}
         >
-          SONAR SECURITY GUARD • MOBILER NOTFALLSCHALTER
+          SONAR Security Guard · Mobiler Notfallschalter
         </div>
 
         {loading ? (
-          <p style={{ margin: '1rem 0 0 0', fontSize: '0.92rem', color: '#e2e8f0', fontFamily: 'monospace' }}>
+          <p
+            style={{
+              margin: '1rem 0 0 0',
+              fontSize: '0.9rem',
+              color: palette.muted,
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+            }}
+          >
             Prüfe Einmal-Notfalllink...
           </p>
         ) : done ? (
           <>
-            <h1 style={{ margin: '0.55rem 0 0.65rem 0', fontSize: '1.38rem', fontWeight: 800, color: '#6ee7b7' }}>
-              ✅ HAUS IST DICHT (DEFCON AKTIV)
+            <h1
+              style={{
+                margin: '0.55rem 0 0.65rem 0',
+                fontSize: '1.35rem',
+                fontWeight: 800,
+                color: palette.blue,
+              }}
+            >
+              HAUS IST DICHT (DEFCON AKTIV)
             </h1>
-            <p style={{ margin: '0 0 1rem 0', fontSize: '0.9rem', color: '#e2e8f0', lineHeight: 1.55 }}>
+            <p
+              style={{
+                margin: '0 0 1rem 0',
+                fontSize: '0.9rem',
+                color: palette.muted,
+                lineHeight: 1.55,
+              }}
+            >
               Alle externen Zugänge, Exporte, KI-Aufrufe und Versandkanäle wurden sofort eingefroren. Dein Owner-Zugang bleibt zur Analyse aktiv.
             </p>
             {reason && (
               <div
                 style={{
-                  padding: '0.75rem',
+                  padding: '0.78rem 0.9rem',
                   borderRadius: '10px',
-                  background: '#1f2937',
-                  border: '1px solid rgba(251, 191, 36, 0.3)',
+                  backgroundColor: palette.blueSoft,
+                  border: `1px solid ${palette.border}`,
                   fontSize: '0.84rem',
-                  color: '#fef08a',
-                  marginBottom: '1.1rem',
+                  color: palette.text,
+                  marginBottom: '1.15rem',
                 }}
               >
-                <strong style={{ color: '#ffffff' }}>Auslöser:</strong> {reason}
+                <strong style={{ color: palette.blue }}>Auslöser:</strong> {reason}
               </div>
             )}
-            <button
-              type="button"
-              onClick={onExitToCockpit}
-              style={{
-                width: '100%',
-                padding: '0.8rem 1rem',
-                borderRadius: '10px',
-                background: '#1f2937',
-                color: '#7dd3fc',
-                border: '1px solid rgba(125,211,252,0.35)',
-                fontWeight: 800,
-                fontSize: '0.9rem',
-                cursor: 'pointer',
-              }}
-            >
-              → Zum SONAR Managercockpit
+            <button type="button" onClick={onExitToCockpit} style={secondaryBtnStyle}>
+              Zum SONAR Managercockpit
             </button>
           </>
         ) : !valid ? (
           <>
-            <h1 style={{ margin: '0.55rem 0 0.65rem 0', fontSize: '1.3rem', fontWeight: 800, color: '#fca5a5' }}>
+            <h1
+              style={{
+                margin: '0.55rem 0 0.65rem 0',
+                fontSize: '1.28rem',
+                fontWeight: 800,
+                color: palette.orange,
+              }}
+            >
               Notfall-Link ungültig oder gesperrt
             </h1>
-            <p style={{ margin: '0 0 1.2rem 0', fontSize: '0.88rem', color: '#e2e8f0', lineHeight: 1.55 }}>
+            <p
+              style={{
+                margin: '0 0 1.25rem 0',
+                fontSize: '0.88rem',
+                color: palette.muted,
+                lineHeight: 1.55,
+              }}
+            >
               {errorMsg ||
                 'Dieser Einmal-Link wurde bereits verwendet oder ist abgelaufen. Nutze bei Bedarf direkt Flügel B im Managercockpit.'}
             </p>
-            <button
-              type="button"
-              onClick={onExitToCockpit}
-              style={{
-                width: '100%',
-                padding: '0.8rem 1rem',
-                borderRadius: '10px',
-                background: '#1f2937',
-                color: '#7dd3fc',
-                border: '1px solid rgba(125,211,252,0.35)',
-                fontWeight: 700,
-                fontSize: '0.88rem',
-                cursor: 'pointer',
-              }}
-            >
-              → Zum SONAR Managercockpit
+            <button type="button" onClick={onExitToCockpit} style={secondaryBtnStyle}>
+              Zum SONAR Managercockpit
             </button>
           </>
         ) : (
@@ -241,34 +302,41 @@ export default function MobileEmergencyScreen({
             <h1
               style={{
                 margin: '0.55rem 0 0.6rem 0',
-                fontSize: '1.4rem',
+                fontSize: '1.38rem',
                 fontWeight: 800,
                 lineHeight: 1.25,
-                color: '#ffffff',
+                color: palette.text,
               }}
             >
               DEFCON Lockdown bestätigen
             </h1>
-            <p style={{ margin: '0 0 0.95rem 0', fontSize: '0.9rem', color: '#e2e8f0', lineHeight: 1.55 }}>
-              Gib deinen 4-stelligen Notfall-PIN ein und tippe auf den roten Knopf, um alle externen SONAR-Zugänge, Exporte, KI-Aufrufe und Versandkanäle sofort abzuriegeln.
+            <p
+              style={{
+                margin: '0 0 0.95rem 0',
+                fontSize: '0.9rem',
+                color: palette.muted,
+                lineHeight: 1.55,
+              }}
+            >
+              Gib deinen 4-stelligen Notfall-PIN ein und tippe auf den Auslöser, um alle externen SONAR-Zugänge, Exporte, KI-Aufrufe und Versandkanäle sofort abzuriegeln.
             </p>
 
             <div
               style={{
-                padding: '0.78rem',
+                padding: '0.8rem 0.9rem',
                 borderRadius: '10px',
-                background: '#1f2937',
-                border: '1px solid rgba(251, 191, 36, 0.3)',
+                backgroundColor: palette.orangeSoft,
+                border: `1px solid ${palette.orange}`,
                 fontSize: '0.84rem',
-                color: '#fef08a',
+                color: palette.text,
                 marginBottom: '1rem',
               }}
             >
               <div>
-                <strong style={{ color: '#ffffff' }}>Auslöser:</strong> {reason}
+                <strong style={{ color: palette.orange }}>Auslöser:</strong> {reason}
               </div>
               {expiresAt && (
-                <div style={{ marginTop: '0.32rem', fontSize: '0.78rem', color: '#cbd5e1' }}>
+                <div style={{ marginTop: '0.32rem', fontSize: '0.78rem', color: palette.muted }}>
                   Gültig bis: {new Date(expiresAt).toLocaleTimeString('de-DE')} Uhr
                 </div>
               )}
@@ -278,17 +346,17 @@ export default function MobileEmergencyScreen({
               <div
                 role="alert"
                 style={{
-                  padding: '0.65rem 0.8rem',
+                  padding: '0.68rem 0.85rem',
                   borderRadius: '8px',
-                  background: 'rgba(220,38,38,0.22)',
-                  border: '1px solid #f87171',
+                  backgroundColor: palette.orangeSoft,
+                  border: `1px solid ${palette.orange}`,
                   fontSize: '0.84rem',
-                  color: '#fecaca',
+                  color: palette.orange,
                   fontWeight: 700,
-                  marginBottom: '0.9rem',
+                  marginBottom: '0.95rem',
                 }}
               >
-                ❌ {errorMsg}
+                {errorMsg}
               </div>
             )}
 
@@ -301,7 +369,7 @@ export default function MobileEmergencyScreen({
                       display: 'block',
                       fontSize: '0.82rem',
                       fontWeight: 700,
-                      color: '#ffffff',
+                      color: palette.text,
                       marginBottom: '0.45rem',
                     }}
                   >
@@ -324,9 +392,9 @@ export default function MobileEmergencyScreen({
                       padding: '0.8rem 0.9rem',
                       marginBottom: '0.95rem',
                       borderRadius: '10px',
-                      border: '1px solid rgba(255,255,255,0.35)',
-                      background: '#0b0f19',
-                      color: '#ffffff',
+                      border: `1px solid ${palette.border}`,
+                      backgroundColor: palette.inputBg,
+                      color: palette.text,
                       fontSize: '1.4rem',
                       fontWeight: 800,
                       textAlign: 'center',
@@ -341,23 +409,30 @@ export default function MobileEmergencyScreen({
                 disabled={submitting || (pinRequired && pin.length < 4)}
                 style={{
                   width: '100%',
-                  padding: '0.95rem 1.1rem',
-                  border: 'none',
+                  padding: '0.92rem 1.1rem',
+                  border: `1px solid ${palette.orange}`,
                   borderRadius: '10px',
-                  background: '#dc2626',
-                  color: '#ffffff',
-                  fontSize: '1rem',
-                  fontWeight: 900,
-                  cursor: 'pointer',
+                  backgroundColor: palette.orange,
+                  color: '#FDFCF9',
+                  fontSize: '0.98rem',
+                  fontWeight: 800,
+                  cursor: submitting || (pinRequired && pin.length < 4) ? 'not-allowed' : 'pointer',
                   letterSpacing: '0.03em',
                   opacity: submitting || (pinRequired && pin.length < 4) ? 0.65 : 1,
                 }}
               >
-                {submitting ? '⏳ Verriegelt...' : '🚨 JETZT HAUS DICHT MACHEN'}
+                {submitting ? 'Verriegelt...' : 'JETZT HAUS DICHT MACHEN'}
               </button>
             </form>
 
-            <p style={{ margin: '0.85rem 0 0 0', fontSize: '0.78rem', color: '#cbd5e1', lineHeight: 1.45 }}>
+            <p
+              style={{
+                margin: '0.85rem 0 0 0',
+                fontSize: '0.78rem',
+                color: palette.muted,
+                lineHeight: 1.45,
+              }}
+            >
               Dein Owner-Zugang (Jens) bleibt für die ruhige Analyse erreichbar. Eingehende Mails/Faxe werden weiter still gesichert.
             </p>
           </>
