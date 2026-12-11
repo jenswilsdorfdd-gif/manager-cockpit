@@ -1,4 +1,6 @@
 // src/components/CrmPipelineCenter.tsx
+// Produkt-CRM, Sales-Pipeline & Förder-Brücke im Papier-Weiß- / Schiefer-Dark- & 3-Farben-Design (0 Emojis)
+
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import { supabase } from '../supabase';
 import { HQ_WORKSPACE_ID, useManagement } from '../lib/managementContext';
@@ -50,7 +52,7 @@ interface InboundFeedItem {
   source_organ: 'sonar_hub' | 'cockpit' | 'foerdercockpit' | 'support_ticket';
   source_ref_id: string;
   badge: string;
-  badgeColor: string;
+  isAlert: boolean;
   company_name: string;
   contact_first_name: string;
   contact_last_name: string;
@@ -94,23 +96,35 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 const crmStyles = `
-  .crm-wrap { padding: 2rem; background: #111827; border-radius: 16px; min-height: 74vh; color: #f9fafb; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); border-top: 4px solid #06b6d4; }
-  .crm-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; }
-  .crm-tabs { display: flex; gap: 0.55rem; flex-wrap: wrap; margin: 1.25rem 0; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.85rem; }
-  .crm-tab { padding: 0.55rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; background: rgba(31,41,55,0.65); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); }
-  .crm-tab-active { background: #0891b2; color: #ffffff; border-color: #22d3ee; }
-  .crm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.8rem; margin-bottom: 1.25rem; }
-  .crm-kpi { padding: 0.9rem 1.05rem; border-radius: 12px; background: rgba(31,41,55,0.6); border: 1px solid rgba(255,255,255,0.08); }
+  .crm-wrap { padding: 1.75rem; background: var(--mgmt-surface, #FDFCF9); border: 1px solid var(--mgmt-border, #D6DCE5); border-top: 4px solid var(--mgmt-blue, #0F3D6E); border-radius: 14px; min-height: 74vh; color: var(--mgmt-text, #121722); box-shadow: var(--mgmt-shadow, 0 2px 10px rgba(18,23,34,0.06)); }
+  .crm-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.8rem; }
+  .crm-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1.2rem 0; border-bottom: 1px solid var(--mgmt-border, #D6DCE5); padding-bottom: 0.85rem; }
+  .crm-tab { padding: 0.52rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.84rem; cursor: pointer; background: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-muted, #475569); border: 1px solid var(--mgmt-border, #D6DCE5); transition: all 0.16s ease; }
+  .crm-tab:hover { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .crm-tab-active { background: var(--mgmt-blue, #0F3D6E); color: #FDFCF9; border-color: var(--mgmt-blue, #0F3D6E); }
+  .crm-tab-active:hover { background: #0B2E54; color: #FDFCF9; border-color: #0B2E54; }
+  .crm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.8rem; margin-bottom: 1.2rem; }
+  .crm-kpi { padding: 0.9rem 1.05rem; border-radius: 12px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); }
   .crm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 0.8rem; }
-  .crm-in { width: 100%; padding: 0.6rem 0.8rem; border-radius: 8px; background: #0b0f19; color: #f9fafb; border: 1px solid rgba(255,255,255,0.16); font-size: 0.86rem; box-sizing: border-box; }
-  .crm-lbl { display: block; font-size: 0.75rem; color: #cbd5e1; margin-bottom: 0.25rem; font-weight: 600; }
-  .crm-btn { padding: 0.55rem 0.95rem; border-radius: 8px; font-weight: 600; font-size: 0.84rem; cursor: pointer; border: 1px solid rgba(255,255,255,0.14); background: #1f2937; color: #e5e7eb; }
-  .crm-btn-pri { background: #0891b2; color: #fff; border: none; font-weight: 700; }
-  .crm-chip { padding: 0.32rem 0.65rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; background: #111827; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14); }
+  .crm-in { width: 100%; padding: 0.58rem 0.8rem; border-radius: 8px; background: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-text, #121722); border: 1px solid var(--mgmt-border, #D6DCE5); font-size: 0.86rem; box-sizing: border-box; }
+  .crm-lbl { display: block; font-size: 0.75rem; color: var(--mgmt-muted, #475569); margin-bottom: 0.25rem; font-weight: 600; }
+  .crm-btn { padding: 0.52rem 0.92rem; border-radius: 8px; font-weight: 600; font-size: 0.84rem; cursor: pointer; border: 1px solid var(--mgmt-border, #D6DCE5); background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); transition: all 0.16s ease; }
+  .crm-btn:hover { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .crm-btn-pri { background: var(--mgmt-blue, #0F3D6E); color: #FDFCF9; border-color: var(--mgmt-blue, #0F3D6E); font-weight: 700; }
+  .crm-btn-pri:hover { background: #0B2E54; border-color: #0B2E54; color: #FDFCF9; }
+  .crm-chip { padding: 0.3rem 0.62rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); border: 1px solid var(--mgmt-border, #D6DCE5); transition: all 0.14s ease; }
+  .crm-chip:hover { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .crm-chip-pri { background: var(--mgmt-blue-soft, #EBF4FC); color: var(--mgmt-blue, #0F3D6E); border-color: var(--mgmt-blue, #0F3D6E); font-weight: 700; }
+  .crm-chip-alert { color: var(--mgmt-orange, #C2410C); border-color: rgba(194,65,12,0.4); }
+  .crm-chip-alert:hover { background: var(--mgmt-orange-soft, #FFF7ED); border-color: var(--mgmt-orange, #C2410C); color: var(--mgmt-orange, #C2410C); }
+  .crm-panel { margin-bottom: 1.4rem; padding: 1.25rem; border-radius: 12px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); border-top: 3px solid var(--mgmt-blue, #0F3D6E); display: grid; gap: 0.9rem; }
   .crm-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 0.9rem; align-items: start; }
-  .crm-col { background: rgba(15,23,42,0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.7rem; min-height: 220px; }
-  .crm-card { background: #1f2937; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.48rem; }
-  .crm-in:focus-visible, .crm-btn:focus-visible, .crm-chip:focus-visible, .crm-tab:focus-visible { outline: 2px solid #00E5FF !important; outline-offset: 2px !important; }
+  .crm-col { background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); border-top: 3px solid var(--mgmt-blue, #0F3D6E); border-radius: 12px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.7rem; min-height: 220px; }
+  .crm-col-lost { border-top-color: var(--mgmt-orange, #C2410C); }
+  .crm-card { background: var(--mgmt-surface, #FDFCF9); border: 1px solid var(--mgmt-border, #D6DCE5); border-radius: 10px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.48rem; box-shadow: var(--mgmt-shadow, 0 2px 10px rgba(18,23,34,0.06)); }
+  .crm-badge { font-size: 0.72rem; padding: 0.14rem 0.5rem; border-radius: 6px; background: var(--mgmt-blue-soft, #EBF4FC); color: var(--mgmt-blue, #0F3D6E); border: 1px solid var(--mgmt-border, #D6DCE5); font-weight: 700; }
+  .crm-badge-alert { background: var(--mgmt-orange-soft, #FFF7ED); color: var(--mgmt-orange, #C2410C); border-color: rgba(194,65,12,0.4); }
+  .crm-in:focus-visible, .crm-btn:focus-visible, .crm-chip:focus-visible, .crm-tab:focus-visible { outline: 2px solid var(--mgmt-focus, #0F3D6E) !important; outline-offset: 2px !important; }
 `;
 
 function splitContactName(raw: string | null | undefined): { first: string; last: string } {
@@ -118,6 +132,12 @@ function splitContactName(raw: string | null | undefined): { first: string; last
   if (!clean) return { first: '', last: '' };
   const parts = clean.split(/\s+/);
   return { first: parts[0] || '', last: parts.slice(1).join(' ') };
+}
+
+function getErrMsg(err: unknown, fallback: string): string {
+  return err && typeof err === 'object' && 'message' in err
+    ? String((err as { message?: unknown }).message || fallback)
+    : fallback;
 }
 
 export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: () => void }) {
@@ -166,7 +186,7 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
 
   // Neue Pipeline-Stufe
   const [newStageLabel, setNewStageLabel] = useState('');
-  const [newStageColor, setNewStageColor] = useState('#38bdf8');
+  const [newStageColor, setNewStageColor] = useState('#0F3D6E');
   const [newStageIsWon, setNewStageIsWon] = useState(false);
 
   const logAudit = useCallback(
@@ -263,8 +283,8 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
               uid: `demo:${d.id}`,
               source_organ: 'sonar_hub',
               source_ref_id: `demo:${d.id}`,
-              badge: `🌐 B2B-/Demo-Anfrage (${d.status})`,
-              badgeColor: '#38bdf8',
+              badge: `B2B-/Demo-Anfrage (${d.status})`,
+              isAlert: false,
               company_name: d.firma || d.name || d.email,
               contact_first_name: nm.first,
               contact_last_name: nm.last,
@@ -292,9 +312,9 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
               source_organ: 'cockpit',
               source_ref_id: `onb:${o.id}`,
               badge: o.callback_requested
-                ? `📞 Rückrufwunsch (${o.saas_tier?.toUpperCase() || o.selected_package})`
-                : `🚀 Cockpit-Onboarding (${o.lead_status})`,
-              badgeColor: o.callback_requested ? '#f59e0b' : '#818cf8',
+                ? `Rückrufwunsch (${o.saas_tier?.toUpperCase() || o.selected_package})`
+                : `Cockpit-Onboarding (${o.lead_status})`,
+              isAlert: Boolean(o.callback_requested),
               company_name: o.company_name || o.contact_person || o.account_email,
               contact_first_name: nm.first,
               contact_last_name: nm.last,
@@ -325,8 +345,8 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
               uid: `ticket:${t.id}`,
               source_organ: 'support_ticket',
               source_ref_id: `ticket:${t.id}`,
-              badge: `🎫 Ticket: ${t.ticket_type}`,
-              badgeColor: '#f43f5e',
+              badge: `Ticket: ${t.ticket_type}`,
+              isAlert: true,
               company_name: t.user_firma || t.user_name || t.user_email,
               contact_first_name: nm.first,
               contact_last_name: nm.last,
@@ -350,8 +370,8 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
               uid: `foerder:${f.id}`,
               source_organ: 'foerdercockpit',
               source_ref_id: `foerder:${f.id}`,
-              badge: `🏛️ Förder-Lead (${f.mandantennummer || 'Neu'})`,
-              badgeColor: '#10b981',
+              badge: `Förder-Lead (${f.mandantennummer || 'Neu'})`,
+              isAlert: false,
               company_name:
                 f.firmenname || [f.vorname, f.nachname].filter(Boolean).join(' ') || f.email || 'Mandant',
               contact_first_name: f.vorname && f.vorname !== '-' ? f.vorname : '',
@@ -376,8 +396,8 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
       } else {
         setInboundItems([]);
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'CRM-Daten konnten nicht geladen werden.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'CRM-Daten konnten nicht geladen werden.'));
     } finally {
       setLoading(false);
     }
@@ -476,8 +496,8 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
       resetLeadForm();
       await loadCrmAndInbound();
       onDataChanged?.();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Lead konnte nicht gespeichert werden.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Lead konnte nicht gespeichert werden.'));
     } finally {
       setSaving(false);
     }
@@ -496,7 +516,7 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
 
     if (!error) {
       const stageLabel = stages.find((s) => s.stage_key === nextStageKey)?.label || nextStageKey;
-      await logAudit('move_stage', lead.id, `"${lead.company_name}" → Stufe "${stageLabel}"`);
+      await logAudit('move_stage', lead.id, `"${lead.company_name}" -> Stufe "${stageLabel}"`);
       await loadCrmAndInbound();
       onDataChanged?.();
     }
@@ -526,13 +546,13 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
 
       setFeedbackMsg(
         data?.already_existed
-          ? `✓ "${lead.company_name}" war bereits im Fördercockpit vorhanden und wurde sauber verknüpft.`
-          : `✓ "${lead.company_name}" wurde erfolgreich als Mandant ins SONAR Fördercockpit übergeben!`
+          ? `"${lead.company_name}" war bereits im Fördercockpit vorhanden und wurde sauber verknüpft.`
+          : `"${lead.company_name}" wurde erfolgreich als Mandant ins SONAR Fördercockpit übergeben.`
       );
       await loadCrmAndInbound();
       onDataChanged?.();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Übergabe ans Fördercockpit fehlgeschlagen.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Übergabe ans Fördercockpit fehlgeschlagen.'));
     } finally {
       setWorkingLeadId(null);
     }
@@ -567,10 +587,10 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
         },
       ]);
       if (error) throw error;
-      setFeedbackMsg(`✓ Wiedervorlage-Aufgabe für "${lead.company_name}" wurde unter Aufgaben angelegt.`);
+      setFeedbackMsg(`Wiedervorlage-Aufgabe für "${lead.company_name}" wurde unter Aufgaben angelegt.`);
       onDataChanged?.();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Aufgabe konnte nicht erstellt werden.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Aufgabe konnte nicht erstellt werden.'));
     } finally {
       setWorkingLeadId(null);
     }
@@ -625,11 +645,11 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
       ]);
       if (error) throw error;
       await logAudit('import_inbound', item.source_ref_id, `Organ-Eingang übernommen: "${item.company_name}"`);
-      setFeedbackMsg(`✓ "${item.company_name}" in die Sales-Pipeline übernommen.`);
+      setFeedbackMsg(`"${item.company_name}" in die Sales-Pipeline übernommen.`);
       await loadCrmAndInbound();
       onDataChanged?.();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Übernahme fehlgeschlagen.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Übernahme fehlgeschlagen.'));
     } finally {
       setWorkingLeadId(null);
     }
@@ -653,11 +673,12 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
     e.preventDefault();
     const clean = newStageLabel.trim();
     if (!clean) return;
-    const key = clean
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
-      .slice(0, 32) || `stage_${Date.now()}`;
+    const key =
+      clean
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 32) || `stage_${Date.now()}`;
 
     const nextPos = stages.length > 0 ? Math.max(...stages.map((s) => s.position)) + 1 : 1;
     const { error } = await supabase.from('management_pipeline_stages').insert([
@@ -705,16 +726,16 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
 
       <div className="crm-between">
         <div>
-          <h2 style={{ margin: 0, color: '#22d3ee', fontSize: '1.7rem' }}>
-            🎯 Produkt-CRM, Sales-Pipeline &amp; Förder-Brücke
+          <h2 style={{ margin: 0, color: 'var(--mgmt-blue, #0F3D6E)', fontSize: '1.5rem', fontWeight: 700 }}>
+            Produkt-CRM, Sales-Pipeline &amp; Förder-Brücke
           </h2>
-          <span style={{ fontSize: '0.8rem', color: '#9ca3af', fontFamily: 'monospace' }}>
-            Workspace: {activeWorkspace?.name || 'SONAR HQ'} • 1-Klick-Mandantenübergabe ans Fördercockpit
+          <span style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>
+            Workspace: {activeWorkspace?.name || 'SONAR HQ'} · 1-Klick-Mandantenübergabe ans Fördercockpit
           </span>
         </div>
-        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
           <button type="button" className="crm-btn" onClick={loadCrmAndInbound}>
-            ↻ Aktualisieren
+            Aktualisieren
           </button>
           <button
             type="button"
@@ -728,7 +749,7 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
               }
             }}
           >
-            {showLeadForm ? '✕ Schließen' : '+ Neuer Kunde / Lead'}
+            {showLeadForm ? 'Schließen' : '+ Neuer Kunde / Lead'}
           </button>
         </div>
       </div>
@@ -740,7 +761,7 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
           className={`crm-tab ${subTab === 'pipeline' ? 'crm-tab-active' : ''}`}
           onClick={() => setSubTab('pipeline')}
         >
-          📊 Sales-Pipeline ({leads.length})
+          Sales-Pipeline ({leads.length})
         </button>
         {isHqWorkspace && (
           <button
@@ -748,7 +769,7 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
             className={`crm-tab ${subTab === 'inbound' ? 'crm-tab-active' : ''}`}
             onClick={() => setSubTab('inbound')}
           >
-            📡 Organ-Eingangs-Radar ({unimportedInboundCount} neu / {inboundItems.length} gesamt)
+            Organ-Eingangs-Radar ({unimportedInboundCount} neu / {inboundItems.length} gesamt)
           </button>
         )}
         <button
@@ -756,35 +777,39 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
           className={`crm-tab ${subTab === 'stages' ? 'crm-tab-active' : ''}`}
           onClick={() => setSubTab('stages')}
         >
-          ⚙️ Pipeline-Stufen anpassen ({stages.length})
+          Pipeline-Stufen anpassen ({stages.length})
         </button>
       </div>
 
       {/* KPIs */}
       <div className="crm-kpis">
         <div className="crm-kpi">
-          <div style={{ fontSize: '0.74rem', color: '#9ca3af', textTransform: 'uppercase' }}>Aktive Leads</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#22d3ee', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+            Aktive Leads
+          </div>
+          <div style={{ fontSize: '1.48rem', fontWeight: 800, color: 'var(--mgmt-blue, #0F3D6E)', marginTop: '0.2rem' }}>
             {filteredLeads.length}
           </div>
         </div>
         <div className="crm-kpi">
-          <div style={{ fontSize: '0.74rem', color: '#9ca3af', textTransform: 'uppercase' }}>Pipeline-Volumen</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#4ade80', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+            Pipeline-Volumen
+          </div>
+          <div style={{ fontSize: '1.48rem', fontWeight: 800, color: 'var(--mgmt-blue, #0F3D6E)', marginTop: '0.2rem' }}>
             {totalPipelineEur.toLocaleString('de-DE', { minimumFractionDigits: 0 })} €
           </div>
         </div>
         <div className="crm-kpi">
-          <div style={{ fontSize: '0.74rem', color: '#9ca3af', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
             Ans Fördercockpit übergeben
           </div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#fbbf24', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: '1.48rem', fontWeight: 800, color: 'var(--mgmt-text, #121722)', marginTop: '0.2rem' }}>
             {handedOffCount}
           </div>
         </div>
         {isHqWorkspace && (
           <div className="crm-kpi">
-            <div style={{ fontSize: '0.74rem', color: '#9ca3af', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
               Ziel-Kanzlei Förder-Übergabe
             </div>
             <select
@@ -794,13 +819,13 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
               onChange={(e) => setTargetFoerderTenantId(e.target.value)}
             >
               <option value={PATIENT_ZERO_FOERDER_TENANT_ID}>
-                ⭐ Patient 0: Nicolas Luca Afritsch
+                Patient 0: Nicolas Luca Afritsch
               </option>
               {foerderTenants
                 .filter((t) => t.id !== PATIENT_ZERO_FOERDER_TENANT_ID)
                 .map((t) => (
                   <option key={t.id} value={t.id}>
-                    🏢 {t.kanzlei_name}
+                    Kanzlei: {t.kanzlei_name}
                   </option>
                 ))}
             </select>
@@ -814,10 +839,11 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
             marginBottom: '1rem',
             padding: '0.75rem 1rem',
             borderRadius: '10px',
-            background: 'rgba(16,185,129,0.16)',
-            border: '1px solid rgba(16,185,129,0.4)',
-            color: '#6ee7b7',
+            background: 'var(--mgmt-blue-soft, #EBF4FC)',
+            border: '1px solid var(--mgmt-blue, #0F3D6E)',
+            color: 'var(--mgmt-blue, #0F3D6E)',
             fontSize: '0.86rem',
+            fontWeight: 600,
           }}
         >
           {feedbackMsg}
@@ -831,10 +857,11 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
             marginBottom: '1rem',
             padding: '0.75rem 1rem',
             borderRadius: '10px',
-            background: 'rgba(239,68,68,0.18)',
-            border: '1px solid rgba(239,68,68,0.45)',
-            color: '#fca5a5',
+            background: 'var(--mgmt-orange-soft, #FFF7ED)',
+            border: '1px solid var(--mgmt-orange, #C2410C)',
+            color: 'var(--mgmt-orange, #C2410C)',
             fontSize: '0.86rem',
+            fontWeight: 600,
           }}
         >
           {errorMsg}
@@ -843,19 +870,8 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
 
       {/* Lead-Formular */}
       {showLeadForm && subTab === 'pipeline' && (
-        <form
-          onSubmit={handleSaveLead}
-          style={{
-            marginBottom: '1.5rem',
-            padding: '1.3rem',
-            borderRadius: '12px',
-            background: '#1f2937',
-            border: '1px solid rgba(34,211,238,0.45)',
-            display: 'grid',
-            gap: '0.9rem',
-          }}
-        >
-          <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#67e8f9' }}>
+        <form onSubmit={handleSaveLead} className="crm-panel">
+          <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>
             {editingLeadId ? 'Kunde / Lead bearbeiten' : 'Neuen Kunden / Lead erfassen'}
           </h3>
           <div className="crm-grid">
@@ -962,7 +978,7 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
               />
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
             <button type="button" className="crm-btn" onClick={resetLeadForm}>
               Abbrechen
             </button>
@@ -989,7 +1005,7 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
               className="crm-in"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="🔍 Firma, Kontakt, E-Mail oder Partner-Ref..."
+              placeholder="Firma, Kontakt, E-Mail oder Partner-Ref suchen..."
             />
             <select className="crm-in" value={productFilter} onChange={(e) => setProductFilter(e.target.value)}>
               <option value="all">Alle Produkte / Spuren</option>
@@ -1010,7 +1026,7 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
           </div>
 
           {loading ? (
-            <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af' }}>
+            <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--mgmt-muted, #475569)' }}>
               Lade Sales-Pipeline...
             </div>
           ) : (
@@ -1018,23 +1034,23 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
               {stages.map((st) => {
                 const colLeads = filteredLeads.filter((l) => l.stage_key === st.stage_key);
                 return (
-                  <div key={st.id} className="crm-col" style={{ borderTop: `3px solid ${st.color_hex}` }}>
+                  <div key={st.id} className={`crm-col ${st.is_lost ? 'crm-col-lost' : ''}`}>
                     <div className="crm-between">
-                      <strong style={{ fontSize: '0.9rem', color: st.color_hex }}>{st.label}</strong>
-                      <span
+                      <strong
                         style={{
-                          fontSize: '0.74rem',
-                          padding: '0.12rem 0.5rem',
-                          borderRadius: '99px',
-                          background: 'rgba(255,255,255,0.08)',
+                          fontSize: '0.9rem',
+                          color: st.is_lost ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)',
                         }}
                       >
+                        {st.label}
+                      </strong>
+                      <span className={`crm-badge ${st.is_lost ? 'crm-badge-alert' : ''}`}>
                         {colLeads.length}
                       </span>
                     </div>
 
                     {colLeads.length === 0 ? (
-                      <div style={{ fontSize: '0.78rem', color: '#6b7280', padding: '1rem 0', textAlign: 'center' }}>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--mgmt-muted, #475569)', padding: '1rem 0', textAlign: 'center' }}>
                         Keine Leads in dieser Stufe
                       </div>
                     ) : (
@@ -1043,48 +1059,41 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
                         return (
                           <div key={lead.id} className="crm-card">
                             <div className="crm-between">
-                              <span
-                                style={{
-                                  fontSize: '0.7rem',
-                                  padding: '0.14rem 0.48rem',
-                                  borderRadius: '5px',
-                                  background: 'rgba(34,211,238,0.14)',
-                                  color: '#67e8f9',
-                                  fontWeight: 700,
-                                }}
-                              >
+                              <span className="crm-badge">
                                 {PRODUCT_LABELS[lead.product_interest] || lead.product_interest}
                               </span>
                               {Number(lead.estimated_value_eur) > 0 && (
-                                <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#4ade80' }}>
+                                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--mgmt-blue, #0F3D6E)' }}>
                                   {Number(lead.estimated_value_eur).toLocaleString('de-DE')} €
                                 </span>
                               )}
                             </div>
 
-                            <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#ffffff' }}>
+                            <div style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--mgmt-text, #121722)' }}>
                               {lead.company_name}
                             </div>
 
                             {(lead.contact_first_name || lead.contact_last_name || lead.email) && (
-                              <div style={{ fontSize: '0.78rem', color: '#cbd5e1' }}>
+                              <div style={{ fontSize: '0.78rem', color: 'var(--mgmt-muted, #475569)' }}>
                                 {[lead.contact_first_name, lead.contact_last_name].filter(Boolean).join(' ')}
-                                {lead.email ? ` • ${lead.email}` : ''}
+                                {lead.email ? ` · ${lead.email}` : ''}
                               </div>
                             )}
 
                             {lead.phone && (
-                              <div style={{ fontSize: '0.76rem', color: '#9ca3af' }}>📞 {lead.phone}</div>
+                              <div style={{ fontSize: '0.76rem', color: 'var(--mgmt-muted, #475569)' }}>
+                                Tel: {lead.phone}
+                              </div>
                             )}
 
                             {lead.partner_ref && (
-                              <div style={{ fontSize: '0.72rem', color: '#fde047', fontFamily: 'monospace' }}>
+                              <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-blue, #0F3D6E)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 600 }}>
                                 Ref: {lead.partner_ref}
                               </div>
                             )}
 
                             {lead.notes && (
-                              <div style={{ fontSize: '0.76rem', color: '#9ca3af', whiteSpace: 'pre-wrap' }}>
+                              <div style={{ fontSize: '0.76rem', color: 'var(--mgmt-muted, #475569)', whiteSpace: 'pre-wrap' }}>
                                 {lead.notes}
                               </div>
                             )}
@@ -1092,30 +1101,26 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
                             {lead.foerder_firma_id ? (
                               <div
                                 style={{
-                                  fontSize: '0.73rem',
+                                  fontSize: '0.74rem',
                                   padding: '0.28rem 0.55rem',
                                   borderRadius: '6px',
-                                  background: 'rgba(16,185,129,0.16)',
-                                  color: '#6ee7b7',
+                                  background: 'var(--mgmt-blue-soft, #EBF4FC)',
+                                  border: '1px solid var(--mgmt-blue, #0F3D6E)',
+                                  color: 'var(--mgmt-blue, #0F3D6E)',
                                   fontWeight: 700,
                                 }}
                               >
-                                ✓ Im Fördercockpit aktiv
+                                Im Fördercockpit aktiv
                               </div>
                             ) : (
                               <button
                                 type="button"
                                 disabled={busy}
-                                className="crm-chip"
-                                style={{
-                                  background: 'rgba(16,185,129,0.18)',
-                                  borderColor: 'rgba(16,185,129,0.45)',
-                                  color: '#6ee7b7',
-                                  textAlign: 'center',
-                                }}
+                                className="crm-chip crm-chip-pri"
+                                style={{ textAlign: 'center' }}
                                 onClick={() => handleHandoffToFoerder(lead)}
                               >
-                                {busy ? 'Übergebe...' : '🏛️ → 1-Klick ans Fördercockpit'}
+                                {busy ? 'Übergebe...' : '1-Klick ans Fördercockpit'}
                               </button>
                             )}
 
@@ -1139,18 +1144,17 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
                                 className="crm-chip"
                                 onClick={() => handleCreateTaskFromLead(lead)}
                               >
-                                📋 +Task
+                                + Aufgabe
                               </button>
                               <button type="button" className="crm-chip" onClick={() => openEditLead(lead)}>
-                                ✎ Edit
+                                Bearbeiten
                               </button>
                               <button
                                 type="button"
-                                className="crm-chip"
-                                style={{ color: '#fca5a5' }}
+                                className="crm-chip crm-chip-alert"
                                 onClick={() => handleArchiveLead(lead)}
                               >
-                                🗄
+                                Archiv
                               </button>
                             </div>
                           </div>
@@ -1168,13 +1172,14 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
       {/* ANSICHT 2: ORGAN-EINGANGS-RADAR (HQ) */}
       {subTab === 'inbound' && isHqWorkspace && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <p style={{ margin: 0, fontSize: '0.85rem', color: '#9ca3af' }}>
-            Alle Live-Eingänge aus <strong>sonar-hub.de</strong>, <strong>SONAR Cockpit</strong> (Onboarding &amp;
-            Rückrufwünsche), <strong>Support-Tickets</strong> und <strong>foerder.sonar-hub.de</strong> gebündelt an
-            einem Ort:
+          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--mgmt-muted, #475569)' }}>
+            Alle Live-Eingänge aus <strong style={{ color: 'var(--mgmt-text, #121722)' }}>sonar-hub.de</strong>,{' '}
+            <strong style={{ color: 'var(--mgmt-text, #121722)' }}>SONAR Cockpit</strong> (Onboarding &amp;
+            Rückrufwünsche), <strong style={{ color: 'var(--mgmt-text, #121722)' }}>Support-Tickets</strong> und{' '}
+            <strong style={{ color: 'var(--mgmt-text, #121722)' }}>foerder.sonar-hub.de</strong> gebündelt an einem Ort:
           </p>
           {inboundItems.length === 0 ? (
-            <div style={{ padding: '2rem', textAlign: 'center', color: '#9ca3af' }}>
+            <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--mgmt-muted, #475569)', background: 'var(--mgmt-bg, #F4F3EE)', border: '1px solid var(--mgmt-border, #D6DCE5)', borderRadius: '12px' }}>
               Aktuell keine Organ-Eingänge vorhanden.
             </div>
           ) : (
@@ -1186,8 +1191,9 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
                   style={{
                     padding: '1rem 1.2rem',
                     borderRadius: '12px',
-                    background: '#1f2937',
-                    borderLeft: `4px solid ${item.badgeColor}`,
+                    background: 'var(--mgmt-bg, #F4F3EE)',
+                    border: '1px solid var(--mgmt-border, #D6DCE5)',
+                    borderLeft: `4px solid ${item.isAlert ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)'}`,
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -1196,41 +1202,34 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
                   }}
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
-                    <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '0.76rem', fontWeight: 700, color: item.badgeColor }}>
+                    <div style={{ display: 'flex', gap: '0.55rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span className={`crm-badge ${item.isAlert ? 'crm-badge-alert' : ''}`}>
                         {item.badge}
                       </span>
-                      <span style={{ fontSize: '0.74rem', color: '#9ca3af', fontFamily: 'monospace' }}>
+                      <span style={{ fontSize: '0.74rem', color: 'var(--mgmt-muted, #475569)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
                         {new Date(item.created_at).toLocaleString('de-DE')}
                       </span>
                       {item.partner_ref && (
-                        <span style={{ fontSize: '0.73rem', color: '#fde047', fontFamily: 'monospace' }}>
+                        <span style={{ fontSize: '0.73rem', color: 'var(--mgmt-blue, #0F3D6E)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 600 }}>
                           Ref: {item.partner_ref}
                         </span>
                       )}
                     </div>
-                    <strong style={{ fontSize: '1rem' }}>{item.company_name}</strong>
-                    <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
+                    <strong style={{ fontSize: '1rem', color: 'var(--mgmt-text, #121722)' }}>{item.company_name}</strong>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--mgmt-muted, #475569)' }}>
                       {[item.contact_first_name, item.contact_last_name].filter(Boolean).join(' ')}
-                      {item.email ? ` • ${item.email}` : ''}
-                      {item.phone ? ` • 📞 ${item.phone}` : ''}
+                      {item.email ? ` · ${item.email}` : ''}
+                      {item.phone ? ` · Tel: ${item.phone}` : ''}
                     </div>
-                    {item.notes && <div style={{ fontSize: '0.8rem', color: '#9ca3af' }}>{item.notes}</div>}
+                    {item.notes && (
+                      <div style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>{item.notes}</div>
+                    )}
                   </div>
 
                   <div>
                     {alreadyInCrm ? (
-                      <span
-                        style={{
-                          padding: '0.45rem 0.85rem',
-                          borderRadius: '8px',
-                          background: 'rgba(34,197,94,0.16)',
-                          color: '#86efac',
-                          fontSize: '0.8rem',
-                          fontWeight: 700,
-                        }}
-                      >
-                        ✓ In Pipeline
+                      <span className="crm-badge" style={{ padding: '0.4rem 0.78rem', fontSize: '0.8rem' }}>
+                        In Pipeline
                       </span>
                     ) : (
                       <button
@@ -1261,21 +1260,25 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.75rem',
-                  background: '#1f2937',
+                  background: 'var(--mgmt-bg, #F4F3EE)',
+                  border: '1px solid var(--mgmt-border, #D6DCE5)',
+                  borderLeft: `4px solid ${st.is_lost ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)'}`,
                   padding: '0.75rem 1rem',
                   borderRadius: '10px',
-                  borderLeft: `4px solid ${st.color_hex}`,
                 }}
               >
-                <span style={{ fontSize: '0.8rem', color: '#9ca3af', width: '28px' }}>#{st.position}</span>
+                <span style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)', width: '28px', fontWeight: 700 }}>
+                  #{st.position}
+                </span>
                 <input
                   type="text"
                   defaultValue={st.label}
                   className="crm-in"
+                  style={{ background: 'var(--mgmt-surface, #FDFCF9)' }}
                   onBlur={(e) => handleRenameStage(st, e.target.value)}
                   aria-label={`Stufenname ${st.label}`}
                 />
-                <span style={{ fontSize: '0.74rem', color: '#9ca3af', fontFamily: 'monospace' }}>
+                <span style={{ fontSize: '0.74rem', color: 'var(--mgmt-muted, #475569)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
                   ({st.stage_key})
                 </span>
               </div>
@@ -1284,15 +1287,13 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
 
           <form
             onSubmit={handleAddStage}
+            className="crm-panel"
             style={{
-              padding: '1.15rem',
-              borderRadius: '12px',
-              background: '#1f2937',
-              border: '1px solid rgba(255,255,255,0.1)',
               display: 'flex',
               gap: '0.75rem',
               flexWrap: 'wrap',
               alignItems: 'end',
+              marginBottom: 0,
             }}
           >
             <div style={{ flex: 1, minWidth: '200px' }}>
@@ -1301,21 +1302,39 @@ export default function CrmPipelineCenter({ onDataChanged }: { onDataChanged?: (
                 type="text"
                 required
                 className="crm-in"
+                style={{ background: 'var(--mgmt-surface, #FDFCF9)' }}
                 value={newStageLabel}
                 onChange={(e) => setNewStageLabel(e.target.value)}
                 placeholder="z.B. Nachfassen Q1 / Warteliste"
               />
             </div>
             <div>
-              <label className="crm-lbl">Farbe</label>
+              <label className="crm-lbl">Akzentfarbe</label>
               <input
                 type="color"
                 value={newStageColor}
                 onChange={(e) => setNewStageColor(e.target.value)}
-                style={{ height: '38px', width: '56px', background: '#0b0f19', border: 'none', cursor: 'pointer' }}
+                style={{
+                  height: '38px',
+                  width: '56px',
+                  background: 'var(--mgmt-surface, #FDFCF9)',
+                  border: '1px solid var(--mgmt-border, #D6DCE5)',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                }}
               />
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', paddingBottom: '0.45rem' }}>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                fontSize: '0.82rem',
+                color: 'var(--mgmt-muted, #475569)',
+                paddingBottom: '0.45rem',
+                cursor: 'pointer',
+              }}
+            >
               <input
                 type="checkbox"
                 checked={newStageIsWon}
