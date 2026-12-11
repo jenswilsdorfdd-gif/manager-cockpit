@@ -28,6 +28,44 @@ export interface HqSecurityGateProps {
   onNavigateHome: () => void;
 }
 
+function getThemePalette() {
+  let isDark = false;
+  if (typeof window !== 'undefined') {
+    try {
+      isDark = window.localStorage.getItem('sonar_mgmt_theme') === 'dark';
+    } catch {
+      isDark = false;
+    }
+  }
+  return isDark
+    ? {
+        bg: '#121722',
+        surface: '#1A2233',
+        border: '#2C3952',
+        text: '#F4F3EE',
+        muted: '#9FB0C8',
+        blue: '#3B82C4',
+        blueSoft: 'rgba(59, 130, 196, 0.16)',
+        orange: '#EA580C',
+        orangeSoft: 'rgba(234, 88, 12, 0.16)',
+        inputBg: '#121722',
+        shadow: '0 8px 24px rgba(0, 0, 0, 0.36)',
+      }
+    : {
+        bg: '#F4F3EE',
+        surface: '#FDFCF9',
+        border: '#D6DCE5',
+        text: '#121722',
+        muted: '#475569',
+        blue: '#0F3D6E',
+        blueSoft: '#EBF4FC',
+        orange: '#C2410C',
+        orangeSoft: '#FFF7ED',
+        inputBg: '#F4F3EE',
+        shadow: '0 4px 18px rgba(18, 23, 34, 0.08)',
+      };
+}
+
 export async function computeSonarDeviceHash(): Promise<string> {
   let seed = '';
   try {
@@ -64,6 +102,7 @@ export default function HqSecurityGate({
   onNavigateHome,
 }: HqSecurityGateProps) {
   const { actorEmail, isHqWorkspace } = useManagement();
+  const palette = getThemePalette();
 
   const [checking, setChecking] = useState(true);
   const [gate, setGate] = useState<GateStateResponse>({});
@@ -214,17 +253,79 @@ export default function HqSecurityGate({
     }
   };
 
+  const pageShellStyle = {
+    minHeight: '100vh',
+    backgroundColor: palette.bg,
+    color: palette.text,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '1.5rem',
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  };
+
+  const cardBaseStyle = {
+    width: '100%',
+    backgroundColor: palette.surface,
+    border: `1px solid ${palette.border}`,
+    borderRadius: '14px',
+    padding: '1.9rem',
+    boxShadow: palette.shadow,
+  };
+
+  const primaryBtnStyle = {
+    padding: '0.72rem 1.05rem',
+    borderRadius: '9px',
+    backgroundColor: palette.blue,
+    color: '#FDFCF9',
+    border: `1px solid ${palette.blue}`,
+    fontWeight: 700,
+    fontSize: '0.9rem',
+    cursor: 'pointer',
+  };
+
+  const secondaryBtnStyle = {
+    padding: '0.72rem 1.05rem',
+    borderRadius: '9px',
+    backgroundColor: 'transparent',
+    color: palette.text,
+    border: `1px solid ${palette.border}`,
+    fontWeight: 600,
+    fontSize: '0.9rem',
+    cursor: 'pointer',
+  };
+
+  const alertBoxStyle = {
+    padding: '0.7rem 0.85rem',
+    borderRadius: '8px',
+    backgroundColor: palette.orangeSoft,
+    border: `1px solid ${palette.orange}`,
+    color: palette.orange,
+    fontSize: '0.84rem',
+    fontWeight: 600,
+    marginBottom: '0.95rem',
+  };
+
+  const codeInputStyle = {
+    padding: '0.75rem',
+    borderRadius: '10px',
+    backgroundColor: palette.inputBg,
+    color: palette.text,
+    border: `1px solid ${palette.border}`,
+    fontSize: '1.22rem',
+    textAlign: 'center' as const,
+    letterSpacing: '0.32em',
+    fontWeight: 800,
+  };
+
   if (checking) {
     return (
       <div
         style={{
-          minHeight: '100vh',
-          background: '#0b0f19',
-          color: '#9ca3af',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontFamily: 'monospace',
+          ...pageShellStyle,
+          color: palette.muted,
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+          fontSize: '0.9rem',
         }}
       >
         Prüfe Sicherheitsstatus &amp; 2-Faktor-Freigabe...
@@ -235,51 +336,27 @@ export default function HqSecurityGate({
   // 1. Einzel-Mandanten-Quarantäne (Owner ist unantastbar)
   if (gate.is_quarantined && !gate.is_protected_owner) {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          background: '#0b0f19',
-          color: '#f9fafb',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1.5rem',
-          fontFamily: 'system-ui, sans-serif',
-        }}
-      >
+      <div style={pageShellStyle}>
         <div
           role="alert"
           style={{
+            ...cardBaseStyle,
             maxWidth: '500px',
-            width: '100%',
-            background: '#111827',
-            border: '1px solid rgba(245,158,11,0.5)',
-            borderTop: '4px solid #f59e0b',
-            borderRadius: '16px',
-            padding: '2rem',
+            borderTop: `4px solid ${palette.orange}`,
             textAlign: 'center',
           }}
         >
-          <h1 style={{ margin: '0 0 0.75rem 0', fontSize: '1.3rem', color: '#fde68a' }}>
-            🔒 Zugang vorübergehend sicherheitsisoliert
+          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: palette.orange, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
+            Sicherheits-Quarantäne
+          </div>
+          <h1 style={{ margin: '0 0 0.75rem 0', fontSize: '1.3rem', color: palette.text }}>
+            Zugang vorübergehend sicherheitsisoliert
           </h1>
-          <p style={{ color: '#cbd5e1', fontSize: '0.92rem', lineHeight: 1.6, marginBottom: '1.4rem' }}>
+          <p style={{ color: palette.muted, fontSize: '0.92rem', lineHeight: 1.6, marginBottom: '1.45rem' }}>
             {gate.quarantine_reason ||
               'Zu Ihrem Schutz wurde dieser Zugang nach einer Sicherheitsauffälligkeit vorübergehend pausiert. Bitte kontaktieren Sie das SONAR Team.'}
           </p>
-          <button
-            type="button"
-            onClick={onLogout}
-            style={{
-              padding: '0.65rem 1.2rem',
-              borderRadius: '8px',
-              background: '#1f2937',
-              color: '#f9fafb',
-              border: '1px solid rgba(255,255,255,0.16)',
-              cursor: 'pointer',
-              fontWeight: 700,
-            }}
-          >
+          <button type="button" onClick={onLogout} style={secondaryBtnStyle}>
             Abmelden
           </button>
         </div>
@@ -290,67 +367,31 @@ export default function HqSecurityGate({
   // 2. Globaler DEFCON Lockdown („Haus dicht“ – nur Primär-Owner kommt durch)
   if (gate.is_locked_down && !gate.is_protected_owner) {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          background: '#0b0f19',
-          color: '#f9fafb',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1.5rem',
-          fontFamily: 'system-ui, sans-serif',
-        }}
-      >
+      <div style={pageShellStyle}>
         <div
           role="status"
           style={{
+            ...cardBaseStyle,
             maxWidth: '520px',
-            width: '100%',
-            background: '#111827',
-            border: '1px solid rgba(56,189,248,0.4)',
-            borderTop: '4px solid #38bdf8',
-            borderRadius: '16px',
-            padding: '2rem',
+            borderTop: `4px solid ${palette.blue}`,
             textAlign: 'center',
           }}
         >
-          <h1 style={{ margin: '0 0 0.75rem 0', fontSize: '1.3rem', color: '#7dd3fc' }}>
-            🛡️ Sicherheits-Wartungsfenster aktiv
+          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: palette.blue, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
+            Wartung &amp; Schutzmodus
+          </div>
+          <h1 style={{ margin: '0 0 0.75rem 0', fontSize: '1.3rem', color: palette.text }}>
+            Sicherheits-Wartungsfenster aktiv
           </h1>
-          <p style={{ color: '#cbd5e1', fontSize: '0.92rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
+          <p style={{ color: palette.muted, fontSize: '0.92rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
             {gate.lockdown_notice ||
               'Wir führen aktuell eine geplante Sicherheitsprüfung durch. Ihre Daten, Dokumente und eingehenden Fristnachrichten sind vollständig geschützt.'}
           </p>
           <div style={{ display: 'flex', gap: '0.7rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={evaluateGate}
-              style={{
-                padding: '0.65rem 1.1rem',
-                borderRadius: '8px',
-                background: '#0284c7',
-                color: '#fff',
-                border: 'none',
-                cursor: 'pointer',
-                fontWeight: 700,
-              }}
-            >
-              ↻ Status erneut prüfen
+            <button type="button" onClick={evaluateGate} style={primaryBtnStyle}>
+              Status erneut prüfen
             </button>
-            <button
-              type="button"
-              onClick={onNavigateHome}
-              style={{
-                padding: '0.65rem 1.1rem',
-                borderRadius: '8px',
-                background: '#1f2937',
-                color: '#cbd5e1',
-                border: '1px solid rgba(255,255,255,0.14)',
-                cursor: 'pointer',
-                fontWeight: 600,
-              }}
-            >
+            <button type="button" onClick={onNavigateHome} style={secondaryBtnStyle}>
               Zu sonar-hub.de
             </button>
           </div>
@@ -368,52 +409,26 @@ export default function HqSecurityGate({
   // 3a. HQ-Pflicht: Noch keine Authenticator-App gekoppelt -> Geführte Ersteinrichtung
   if (isHqActor && !hasTotp) {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          background: '#0b0f19',
-          color: '#f9fafb',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1.5rem',
-          fontFamily: 'system-ui, sans-serif',
-        }}
-      >
+      <div style={pageShellStyle}>
         <div
           style={{
+            ...cardBaseStyle,
             maxWidth: '480px',
-            width: '100%',
-            background: '#111827',
-            border: '1px solid rgba(56,189,248,0.45)',
-            borderTop: '4px solid #38bdf8',
-            borderRadius: '16px',
-            padding: '1.9rem',
+            borderTop: `4px solid ${palette.blue}`,
           }}
         >
-          <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.08em' }}>
-            SONAR HQ • PFLICHT-2FA (EINMALIGE EINRICHTUNG)
+          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: palette.blue, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            SONAR HQ · Pflicht-2FA (einmalige Einrichtung)
           </div>
-          <h1 style={{ margin: '0.4rem 0 0.6rem 0', fontSize: '1.3rem' }}>
-            🔐 Authenticator-App verbinden
+          <h1 style={{ margin: '0.45rem 0 0.6rem 0', fontSize: '1.3rem', color: palette.text }}>
+            Authenticator-App verbinden
           </h1>
-          <p style={{ margin: '0 0 1.1rem 0', fontSize: '0.88rem', color: '#cbd5e1', lineHeight: 1.55 }}>
-            Für den HQ-Zugang (<strong>{actorEmail}</strong>) ist 2-Faktor-Schutz verpflichtend. Auf vertrauenswürdigen Geräten musst du den Code danach 30 Tage lang nicht erneut eingeben.
+          <p style={{ margin: '0 0 1.1rem 0', fontSize: '0.88rem', color: palette.muted, lineHeight: 1.55 }}>
+            Für den HQ-Zugang (<strong style={{ color: palette.text }}>{actorEmail}</strong>) ist 2-Faktor-Schutz verpflichtend. Auf vertrauenswürdigen Geräten musst du den Code danach 30 Tage lang nicht erneut eingeben.
           </p>
 
           {errorMsg && (
-            <div
-              role="alert"
-              style={{
-                padding: '0.65rem 0.8rem',
-                borderRadius: '8px',
-                background: 'rgba(244,63,94,0.16)',
-                border: '1px solid rgba(244,63,94,0.45)',
-                color: '#fda4af',
-                fontSize: '0.82rem',
-                marginBottom: '0.9rem',
-              }}
-            >
+            <div role="alert" style={alertBoxStyle}>
               {errorMsg}
             </div>
           )}
@@ -424,47 +439,37 @@ export default function HqSecurityGate({
                 type="button"
                 disabled={busy}
                 onClick={handleStartEnroll}
-                style={{
-                  flex: 1,
-                  padding: '0.75rem 1rem',
-                  borderRadius: '10px',
-                  background: '#0284c7',
-                  color: '#fff',
-                  border: 'none',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
+                style={{ ...primaryBtnStyle, flex: 1 }}
               >
-                {busy ? '⏳ Erzeuge QR-Code...' : 'QR-Code für Authenticator anzeigen'}
+                {busy ? 'Erzeuge QR-Code...' : 'QR-Code für Authenticator anzeigen'}
               </button>
-              <button
-                type="button"
-                onClick={onLogout}
-                style={{
-                  padding: '0.75rem 1rem',
-                  borderRadius: '10px',
-                  background: '#1f2937',
-                  color: '#cbd5e1',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
+              <button type="button" onClick={onLogout} style={secondaryBtnStyle}>
                 Logout
               </button>
             </div>
           ) : (
             <form onSubmit={(e) => handleVerifyCode(e, enrollFactorId)} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              <div style={{ display: 'flex', gap: '0.9rem', alignItems: 'center', flexWrap: 'wrap', background: '#0b0f19', padding: '0.85rem', borderRadius: '10px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: '0.9rem',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  backgroundColor: palette.blueSoft,
+                  border: `1px solid ${palette.border}`,
+                  padding: '0.85rem',
+                  borderRadius: '10px',
+                }}
+              >
                 <img
                   src={enrollQrSrc}
                   alt="2FA QR-Code"
-                  style={{ width: '144px', height: '144px', background: '#fff', padding: '6px', borderRadius: '8px' }}
+                  style={{ width: '144px', height: '144px', background: '#FFFFFF', padding: '6px', borderRadius: '8px', border: `1px solid ${palette.border}` }}
                 />
                 {enrollSecret && (
-                  <div style={{ flex: '1 1 160px', fontSize: '0.76rem', color: '#94a3b8' }}>
+                  <div style={{ flex: '1 1 160px', fontSize: '0.78rem', color: palette.muted }}>
                     Manueller Schlüssel:
-                    <code style={{ display: 'block', marginTop: '0.3rem', color: '#a5f3fc', wordBreak: 'break-all', fontSize: '0.78rem' }}>
+                    <code style={{ display: 'block', marginTop: '0.35rem', color: palette.blue, wordBreak: 'break-all', fontSize: '0.8rem', fontWeight: 700 }}>
                       {enrollSecret}
                     </code>
                   </div>
@@ -480,20 +485,10 @@ export default function HqSecurityGate({
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
                 placeholder="6-stelliger Code"
-                style={{
-                  padding: '0.75rem',
-                  borderRadius: '10px',
-                  background: '#0b0f19',
-                  color: '#fff',
-                  border: '1px solid rgba(255,255,255,0.22)',
-                  fontSize: '1.2rem',
-                  textAlign: 'center',
-                  letterSpacing: '0.3em',
-                  fontWeight: 800,
-                }}
+                style={codeInputStyle}
               />
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.83rem', color: '#cbd5e1', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.84rem', color: palette.muted, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={trustDevice}
@@ -505,18 +500,9 @@ export default function HqSecurityGate({
               <button
                 type="submit"
                 disabled={busy || code.length < 6}
-                style={{
-                  padding: '0.8rem',
-                  borderRadius: '10px',
-                  background: '#059669',
-                  color: '#fff',
-                  border: 'none',
-                  fontWeight: 800,
-                  fontSize: '0.95rem',
-                  cursor: 'pointer',
-                }}
+                style={{ ...primaryBtnStyle, padding: '0.8rem', fontSize: '0.94rem', opacity: busy || code.length < 6 ? 0.65 : 1 }}
               >
-                {busy ? '⏳ Prüfe Code...' : '✓ 2FA aktivieren & Cockpit öffnen'}
+                {busy ? 'Prüfe Code...' : '2FA aktivieren & Cockpit öffnen'}
               </button>
             </form>
           )}
@@ -529,52 +515,26 @@ export default function HqSecurityGate({
   if (hasTotp && !isAal2 && !trustedBypassAllowed) {
     const primaryFactor = verifiedFactors[0];
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          background: '#0b0f19',
-          color: '#f9fafb',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1.5rem',
-          fontFamily: 'system-ui, sans-serif',
-        }}
-      >
+      <div style={pageShellStyle}>
         <div
           style={{
+            ...cardBaseStyle,
             maxWidth: '440px',
-            width: '100%',
-            background: '#111827',
-            border: '1px solid rgba(56,189,248,0.45)',
-            borderTop: '4px solid #38bdf8',
-            borderRadius: '16px',
-            padding: '1.9rem',
+            borderTop: `4px solid ${palette.blue}`,
           }}
         >
-          <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.08em' }}>
-            SONAR SECURITY • 2-FAKTOR-BESTÄTIGUNG
+          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: palette.blue, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            SONAR Security · 2-Faktor-Bestätigung
           </div>
-          <h1 style={{ margin: '0.4rem 0 0.5rem 0', fontSize: '1.28rem' }}>
-            🔐 6-stelligen Authenticator-Code eingeben
+          <h1 style={{ margin: '0.45rem 0 0.5rem 0', fontSize: '1.26rem', color: palette.text }}>
+            6-stelligen Authenticator-Code eingeben
           </h1>
-          <p style={{ margin: '0 0 1rem 0', fontSize: '0.86rem', color: '#cbd5e1', lineHeight: 1.5 }}>
-            Konto: <strong>{actorEmail}</strong> ({primaryFactor.friendly_name || 'Authenticator-App'})
+          <p style={{ margin: '0 0 1rem 0', fontSize: '0.86rem', color: palette.muted, lineHeight: 1.5 }}>
+            Konto: <strong style={{ color: palette.text }}>{actorEmail}</strong> ({primaryFactor.friendly_name || 'Authenticator-App'})
           </p>
 
           {errorMsg && (
-            <div
-              role="alert"
-              style={{
-                padding: '0.65rem 0.8rem',
-                borderRadius: '8px',
-                background: 'rgba(244,63,94,0.16)',
-                border: '1px solid rgba(244,63,94,0.45)',
-                color: '#fda4af',
-                fontSize: '0.82rem',
-                marginBottom: '0.9rem',
-              }}
-            >
+            <div role="alert" style={alertBoxStyle}>
               {errorMsg}
             </div>
           )}
@@ -589,21 +549,11 @@ export default function HqSecurityGate({
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
               placeholder="000000"
-              style={{
-                padding: '0.75rem',
-                borderRadius: '10px',
-                background: '#0b0f19',
-                color: '#fff',
-                border: '1px solid rgba(255,255,255,0.22)',
-                fontSize: '1.25rem',
-                textAlign: 'center',
-                letterSpacing: '0.32em',
-                fontWeight: 800,
-              }}
+              style={codeInputStyle}
             />
 
             {!gate.is_locked_down && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.83rem', color: '#cbd5e1', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.84rem', color: palette.muted, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={trustDevice}
@@ -617,32 +567,11 @@ export default function HqSecurityGate({
               <button
                 type="submit"
                 disabled={busy || code.length < 6}
-                style={{
-                  flex: 1,
-                  padding: '0.75rem',
-                  borderRadius: '10px',
-                  background: '#0284c7',
-                  color: '#fff',
-                  border: 'none',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
+                style={{ ...primaryBtnStyle, flex: 1, opacity: busy || code.length < 6 ? 0.65 : 1 }}
               >
-                {busy ? '⏳ Prüfe...' : 'Bestätigen'}
+                {busy ? 'Prüfe...' : 'Bestätigen'}
               </button>
-              <button
-                type="button"
-                onClick={onLogout}
-                style={{
-                  padding: '0.75rem 1rem',
-                  borderRadius: '10px',
-                  background: '#1f2937',
-                  color: '#cbd5e1',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
+              <button type="button" onClick={onLogout} style={secondaryBtnStyle}>
                 Logout
               </button>
             </div>
@@ -658,16 +587,16 @@ export default function HqSecurityGate({
         <div
           role="alert"
           style={{
-            background: '#991b1b',
-            color: '#fff',
-            padding: '0.55rem 1rem',
+            backgroundColor: palette.orange,
+            color: '#FDFCF9',
+            padding: '0.6rem 1rem',
             textAlign: 'center',
-            fontSize: '0.82rem',
-            fontWeight: 800,
-            borderBottom: '2px solid #fca5a5',
+            fontSize: '0.84rem',
+            fontWeight: 700,
+            borderBottom: '2px solid rgba(253, 252, 249, 0.35)',
           }}
         >
-          🚨 DEFCON LOCKDOWN AKTIV („HAUS IST DICHT“) – Nur dein Owner-Zugang ist freigeschaltet. Entriegelung über Flügel B → Technik-Leitwarte.
+          DEFCON LOCKDOWN AKTIV („HAUS IST DICHT“) – Nur dein Owner-Zugang ist freigeschaltet. Entriegelung über Flügel B → Technik-Leitwarte.
         </div>
       )}
       {children}
