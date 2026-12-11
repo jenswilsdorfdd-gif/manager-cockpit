@@ -1,3 +1,7 @@
+// src/components/TechControlRoom.tsx
+// Flügel B: Technische Leitwarte, 7-Säulen-Diagnose, DEFCON, Deployment-Drift & Organ-Registry
+// im Papier-Weiß- / Schiefer-Dark- & 3-Farben-Design (0 Emojis)
+
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabase';
 import { HQ_WORKSPACE_ID, useManagement } from '../lib/managementContext';
@@ -62,7 +66,6 @@ interface OrganRegistryItem {
   standbyUrl?: string;
   publicUrl: string;
   db: string;
-  color: string;
 }
 
 const ORGAN_REGISTRY: OrganRegistryItem[] = [
@@ -73,7 +76,6 @@ const ORGAN_REGISTRY: OrganRegistryItem[] = [
     standbyUrl: 'https://management-standby.agenturbooster.de',
     publicUrl: 'https://sonar-hub.de',
     db: 'Geteilte Supabase-Instanz (Workspace-RLS + Actor-Audit + /build-meta.json)',
-    color: '#ec4899',
   },
   {
     name: 'SONAR COCKPIT (Organ 1)',
@@ -82,7 +84,6 @@ const ORGAN_REGISTRY: OrganRegistryItem[] = [
     standbyUrl: 'https://cockpit-standby.agenturbooster.de',
     publicUrl: 'https://sonar-hub.de/cockpit',
     db: 'Geteilte Supabase-Instanz (Mandanten-/User-RLS, Crons 06:30 & 07:00 Uhr)',
-    color: '#38bdf8',
   },
   {
     name: 'SONAR FÖRDERCOCKPIT (Organ 2)',
@@ -91,7 +92,6 @@ const ORGAN_REGISTRY: OrganRegistryItem[] = [
     standbyUrl: 'https://foerder-standby.agenturbooster.de',
     publicUrl: 'https://sonar-hub.de/foerdercockpit',
     db: 'Geteilte Supabase-Instanz (Strikte berater_tenant_id-Isolation)',
-    color: '#10b981',
   },
   {
     name: 'EpicStay Partner-Workspace (Organ 3)',
@@ -99,7 +99,6 @@ const ORGAN_REGISTRY: OrganRegistryItem[] = [
     url: 'https://management.sonar-hub.de',
     publicUrl: '',
     db: 'Workspace-Container 000...002 (kein Zugriff auf HQ-Finanzen / Flügel B)',
-    color: '#f59e0b',
   },
   {
     name: 'SONAR RADAR (Organ 4)',
@@ -107,40 +106,53 @@ const ORGAN_REGISTRY: OrganRegistryItem[] = [
     url: '',
     publicUrl: '',
     db: 'Physisch getrennte, eigenständige RADAR-Supabase-Instanz',
-    color: '#a78bfa',
   },
   {
     name: 'Hetzner EU Redundanz- & Relay-Knoten (6.2b/c)',
     role: 'STARTTLS-Mail-Relay (sonar-relay.agenturbooster.de), FTPS-Standby-Frontends & AES-256-Offsite-Backup',
     url: '',
     publicUrl: '',
-    db: 'Hetzner Falkenstein DE (Storage Box BX11 + Webhosting M • 0,00 € Zusatzkosten)',
-    color: '#22d3ee',
+    db: 'Hetzner Falkenstein DE (Storage Box BX11 + Webhosting M · 0,00 € Zusatzkosten)',
   },
 ];
 
 const techStyles = `
-  .tc-wrap { padding: 2rem; background: #111827; border-radius: 16px; min-height: 74vh; color: #f9fafb; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); border-top: 4px solid #10b981; }
-  .tc-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; }
-  .tc-tabs { display: flex; gap: 0.55rem; flex-wrap: wrap; margin: 1.2rem 0; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.85rem; }
-  .tc-tab { padding: 0.55rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.84rem; cursor: pointer; background: rgba(31,41,55,0.65); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); }
-  .tc-tab-active { background: #059669; color: #fff; border-color: #34d399; }
-  .tc-tab-alert { background: rgba(153,27,27,0.55); color: #fecaca; border-color: #ef4444; }
-  .tc-tab-warn { background: rgba(146,64,14,0.45); color: #fde68a; border-color: #f59e0b; }
+  .tc-wrap { padding: 1.75rem; background: var(--mgmt-surface, #FDFCF9); border: 1px solid var(--mgmt-border, #D6DCE5); border-top: 4px solid var(--mgmt-blue, #0F3D6E); border-radius: 14px; min-height: 74vh; color: var(--mgmt-text, #121722); box-shadow: var(--mgmt-shadow, 0 2px 10px rgba(18,23,34,0.06)); }
+  .tc-wrap-alert { border-top-color: var(--mgmt-orange, #C2410C); }
+  .tc-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.8rem; }
+  .tc-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1.2rem 0; border-bottom: 1px solid var(--mgmt-border, #D6DCE5); padding-bottom: 0.85rem; }
+  .tc-tab { padding: 0.52rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.84rem; cursor: pointer; background: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-muted, #475569); border: 1px solid var(--mgmt-border, #D6DCE5); transition: all 0.16s ease; }
+  .tc-tab:hover { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .tc-tab-active { background: var(--mgmt-blue, #0F3D6E); color: #FDFCF9; border-color: var(--mgmt-blue, #0F3D6E); }
+  .tc-tab-active:hover { background: #0B2E54; color: #FDFCF9; border-color: #0B2E54; }
+  .tc-tab-alert { background: var(--mgmt-orange-soft, #FFF7ED); color: var(--mgmt-orange, #C2410C); border-color: var(--mgmt-orange, #C2410C); }
+  .tc-tab-alert:hover { background: var(--mgmt-orange, #C2410C); color: #FDFCF9; border-color: var(--mgmt-orange, #C2410C); }
   .tc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 0.8rem; margin: 1.2rem 0; }
-  .tc-kpi { padding: 0.9rem 1.05rem; border-radius: 12px; background: rgba(31,41,55,0.6); border: 1px solid rgba(255,255,255,0.08); }
-  .tc-btn { padding: 0.55rem 0.95rem; border-radius: 8px; font-weight: 600; font-size: 0.84rem; cursor: pointer; border: 1px solid rgba(255,255,255,0.14); background: #1f2937; color: #e5e7eb; }
-  .tc-btn-pri { background: #059669; color: #fff; border: none; font-weight: 700; }
-  .tc-chip { padding: 0.3rem 0.65rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; background: #111827; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14); text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; }
-  .tc-card { padding: 1rem 1.15rem; border-radius: 12px; background: #1f2937; border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 0.5rem; }
-  .tc-btn:focus-visible, .tc-chip:focus-visible, .tc-tab:focus-visible { outline: 2px solid #00E5FF !important; outline-offset: 2px !important; }
+  .tc-kpi { padding: 0.9rem 1.05rem; border-radius: 12px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); }
+  .tc-kpi-alert { background: var(--mgmt-orange-soft, #FFF7ED); border-color: rgba(194,65,12,0.45); }
+  .tc-btn { padding: 0.52rem 0.92rem; border-radius: 8px; font-weight: 600; font-size: 0.84rem; cursor: pointer; border: 1px solid var(--mgmt-border, #D6DCE5); background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); transition: all 0.16s ease; }
+  .tc-btn:hover:not(:disabled) { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .tc-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .tc-btn-pri { background: var(--mgmt-blue, #0F3D6E); color: #FDFCF9; border-color: var(--mgmt-blue, #0F3D6E); font-weight: 700; }
+  .tc-btn-pri:hover:not(:disabled) { background: #0B2E54; border-color: #0B2E54; color: #FDFCF9; }
+  .tc-chip { padding: 0.3rem 0.65rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); border: 1px solid var(--mgmt-border, #D6DCE5); text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; transition: all 0.14s ease; }
+  .tc-chip:hover:not(:disabled) { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .tc-chip-pri { background: var(--mgmt-blue-soft, #EBF4FC); color: var(--mgmt-blue, #0F3D6E); border-color: var(--mgmt-blue, #0F3D6E); font-weight: 700; }
+  .tc-chip-alert { background: var(--mgmt-orange-soft, #FFF7ED); color: var(--mgmt-orange, #C2410C); border-color: rgba(194,65,12,0.45); font-weight: 700; }
+  .tc-chip-alert:hover:not(:disabled) { background: var(--mgmt-orange, #C2410C); color: #FDFCF9; border-color: var(--mgmt-orange, #C2410C); }
+  .tc-card { padding: 1rem 1.15rem; border-radius: 12px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); display: flex; flex-direction: column; gap: 0.5rem; }
+  .tc-badge { padding: 0.14rem 0.52rem; border-radius: 6px; font-size: 0.72rem; font-weight: 700; background: var(--mgmt-blue-soft, #EBF4FC); color: var(--mgmt-blue, #0F3D6E); border: 1px solid var(--mgmt-border, #D6DCE5); }
+  .tc-badge-alert { background: var(--mgmt-orange-soft, #FFF7ED); color: var(--mgmt-orange, #C2410C); border-color: rgba(194,65,12,0.45); }
+  .tc-btn:focus-visible, .tc-chip:focus-visible, .tc-tab:focus-visible { outline: 2px solid var(--mgmt-focus, #0F3D6E) !important; outline-offset: 2px !important; }
 `;
 
-function statusColor(status: string): string {
+function isStatusOk(status: string): boolean {
   const s = String(status || '').toLowerCase();
-  if (s === 'ok' || s === 'healthy' || s === 'passed') return '#4ade80';
-  if (s.includes('warn')) return '#fbbf24';
-  return '#f43f5e';
+  return s === 'ok' || s === 'healthy' || s === 'passed';
+}
+
+function statusAccent(status: string): string {
+  return isStatusOk(status) ? 'var(--mgmt-blue, #0F3D6E)' : 'var(--mgmt-orange, #C2410C)';
 }
 
 function errMsg(err: unknown, fallback: string): string {
@@ -248,8 +260,10 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
     return (
       <div className="fade-in tc-wrap">
         <style>{techStyles}</style>
-        <h2 style={{ margin: 0, color: '#34d399' }}>🔒 Flügel B ist exklusiv für das SONAR HQ reserviert</h2>
-        <p style={{ color: '#9ca3af', marginTop: '0.75rem' }}>
+        <h2 style={{ margin: 0, color: 'var(--mgmt-orange, #C2410C)' }}>
+          Flügel B ist exklusiv für das SONAR HQ reserviert
+        </h2>
+        <p style={{ color: 'var(--mgmt-muted, #475569)', marginTop: '0.75rem' }}>
           System-Diagnose, DEFCON-Notfallschalter, Organ-Registry und KI-/Infrastruktur-Überwachung sind nur im HQ-Workspace sichtbar.
         </p>
       </div>
@@ -284,7 +298,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       ]);
 
       setFeedbackMsg(
-        `✓ 7-Säulen-System-Check-up abgeschlossen${protoNum ? ` (Protokoll ${protoNum})` : ''}.`
+        `7-Säulen-System-Check-up abgeschlossen${protoNum ? ` (Protokoll ${protoNum})` : ''}.`
       );
       await loadTechState();
       onDataChanged?.();
@@ -311,7 +325,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       },
     ]);
     if (!error) {
-      setFeedbackMsg(`✓ Warnung "${ticket.subject}" als kritische Tech-Aufgabe angelegt.`);
+      setFeedbackMsg(`Warnung "${ticket.subject}" als kritische Tech-Aufgabe angelegt.`);
       onDataChanged?.();
     }
   };
@@ -322,7 +336,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       .update({ status: 'resolved', unread_by_owner: false, updated_at: new Date().toISOString() })
       .eq('id', ticket.id);
     if (!error) {
-      setFeedbackMsg(`✓ Tech-Warnung "${ticket.subject}" als behoben quittiert.`);
+      setFeedbackMsg(`Tech-Warnung "${ticket.subject}" als behoben quittiert.`);
       await loadTechState();
       onDataChanged?.();
     }
@@ -336,7 +350,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
   const deploymentAlertCount = unreachableDeployments.length + driftedDeployments.length;
 
   return (
-    <div className="fade-in tc-wrap" style={isDefconLocked ? { borderTopColor: '#ef4444' } : undefined}>
+    <div className={`fade-in tc-wrap ${isDefconLocked ? 'tc-wrap-alert' : ''}`}>
       <style>{techStyles}</style>
 
       {isDefconLocked && (
@@ -347,17 +361,17 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
             marginBottom: '1.1rem',
             padding: '0.85rem 1.1rem',
             borderRadius: '10px',
-            background: 'rgba(185,28,28,0.38)',
-            border: '2px solid #ef4444',
-            color: '#fecaca',
+            background: 'var(--mgmt-orange-soft, #FFF7ED)',
+            border: '2px solid var(--mgmt-orange, #C2410C)',
+            color: 'var(--mgmt-orange, #C2410C)',
           }}
         >
           <div style={{ fontSize: '0.88rem' }}>
-            <strong>🚨 DEFCON LOCKDOWN AKTIV („HAUS IST DICHT“)</strong>
+            <strong>DEFCON LOCKDOWN AKTIV („HAUS IST DICHT“)</strong>
             {defconReason ? ` – ${defconReason}` : ' – Alle externen Zugänge & Exporte sind eingefroren.'}
           </div>
-          <button type="button" className="tc-chip" style={{ borderColor: '#fca5a5', color: '#ffffff' }} onClick={() => setSubTab('security')}>
-            🔓 Zum Notfall-Leitstand
+          <button type="button" className="tc-chip tc-chip-alert" onClick={() => setSubTab('security')}>
+            Zum Notfall-Leitstand
           </button>
         </div>
       )}
@@ -370,16 +384,16 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
             marginBottom: '1.1rem',
             padding: '0.8rem 1.05rem',
             borderRadius: '10px',
-            background: unreachableDeployments.length > 0 ? 'rgba(185,28,28,0.28)' : 'rgba(180,83,9,0.26)',
-            border: `1px solid ${unreachableDeployments.length > 0 ? '#f43f5e' : '#f59e0b'}`,
-            color: unreachableDeployments.length > 0 ? '#fecdd3' : '#fde68a',
+            background: 'var(--mgmt-orange-soft, #FFF7ED)',
+            border: '1px solid var(--mgmt-orange, #C2410C)',
+            color: 'var(--mgmt-orange, #C2410C)',
           }}
         >
           <div style={{ fontSize: '0.84rem' }}>
             <strong>
               {unreachableDeployments.length > 0
-                ? `🚨 ${unreachableDeployments.length} Dienst(e) nicht erreichbar`
-                : `🛰️ Deployment-Drift erkannt (${driftedDeployments.length})`}
+                ? `${unreachableDeployments.length} Dienst(e) nicht erreichbar`
+                : `Deployment-Drift erkannt (${driftedDeployments.length})`}
               :
             </strong>{' '}
             {[...unreachableDeployments, ...driftedDeployments]
@@ -388,11 +402,11 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
               .join(', ')}
           </div>
           <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-            <button type="button" className="tc-chip" onClick={() => setSubTab('security')}>
-              🛰️ Drift-Wächter öffnen
+            <button type="button" className="tc-chip tc-chip-alert" onClick={() => setSubTab('security')}>
+              Drift-Wächter öffnen
             </button>
             <button type="button" disabled={runningCheckup} className="tc-chip" onClick={handleRunManualCheckup}>
-              ⚡ Neu abgleichen
+              Neu abgleichen
             </button>
           </div>
         </div>
@@ -400,127 +414,194 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
 
       <div className="tc-between">
         <div>
-          <h2 style={{ margin: 0, color: '#34d399', fontSize: '1.7rem' }}>
-            🛡️ Flügel B: Technische Leitwarte &amp; Organ-Überwachung
+          <h2 style={{ margin: 0, color: 'var(--mgmt-blue, #0F3D6E)', fontSize: '1.5rem', fontWeight: 700 }}>
+            Flügel B: Technische Leitwarte &amp; Organ-Überwachung
           </h2>
-          <span style={{ fontSize: '0.8rem', color: '#9ca3af', fontFamily: 'monospace' }}>
-            7-Säulen Art. 32 DSGVO Diagnose • GitHub-Vercel-Supabase-Drift • Hetzner-Redundanz • DEFCON &amp; KI-Radar
+          <span style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>
+            7-Säulen Art. 32 DSGVO Diagnose · GitHub-Vercel-Supabase-Drift · Hetzner-Redundanz · DEFCON &amp; KI-Radar
           </span>
         </div>
         <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
-          <button type="button" className="tc-btn" onClick={loadTechState}>↻ Aktualisieren</button>
+          <button type="button" className="tc-btn" onClick={loadTechState}>
+            Aktualisieren
+          </button>
           <button type="button" disabled={runningCheckup} className="tc-btn tc-btn-pri" onClick={handleRunManualCheckup}>
-            {runningCheckup ? '⏳ Prüft 7 Säulen...' : '⚡ 7-Säulen-Check-up jetzt starten'}
+            {runningCheckup ? 'Prüft 7 Säulen...' : '7-Säulen-Check-up jetzt starten'}
           </button>
         </div>
       </div>
 
       <div className="tc-kpis">
-        <div className="tc-kpi" style={isDefconLocked ? { borderColor: '#ef4444', background: 'rgba(153,27,27,0.3)' } : undefined}>
-          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Sicherheits-Status</div>
+        <div className={`tc-kpi ${isDefconLocked || activeQuarantineCount > 0 ? 'tc-kpi-alert' : ''}`}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+            Sicherheits-Status
+          </div>
           <div
             style={{
-              fontSize: '1.28rem',
+              fontSize: '1.25rem',
               fontWeight: 800,
-              color: isDefconLocked ? '#f87171' : activeQuarantineCount > 0 ? '#fbbf24' : '#4ade80',
+              color: isDefconLocked || activeQuarantineCount > 0 ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)',
               marginTop: '0.2rem',
             }}
           >
-            {isDefconLocked ? '🚨 HAUS DICHT' : activeQuarantineCount > 0 ? `🔒 ${activeQuarantineCount} Quarantäne` : '✓ NORMAL'}
+            {isDefconLocked ? 'HAUS DICHT' : activeQuarantineCount > 0 ? `${activeQuarantineCount} Quarantäne` : 'NORMAL'}
           </div>
         </div>
-        <div className="tc-kpi">
-          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Letzter Systemstatus</div>
-          <div style={{ fontSize: '1.28rem', fontWeight: 800, color: latest ? statusColor(latest.overall_status) : '#9ca3af', marginTop: '0.2rem' }}>
+
+        <div className={`tc-kpi ${latest && !isStatusOk(latest.overall_status) ? 'tc-kpi-alert' : ''}`}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+            Letzter Systemstatus
+          </div>
+          <div
+            style={{
+              fontSize: '1.25rem',
+              fontWeight: 800,
+              color: latest ? statusAccent(latest.overall_status) : 'var(--mgmt-muted, #475569)',
+              marginTop: '0.2rem',
+            }}
+          >
             {latest ? latest.overall_status.toUpperCase() : 'NOCH KEIN LOG'}
           </div>
         </div>
+
         <div className="tc-kpi">
-          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Letzte Prüfbilanz</div>
-          <div style={{ fontSize: '1.28rem', fontWeight: 800, color: '#38bdf8', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+            Letzte Prüfbilanz
+          </div>
+          <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--mgmt-blue, #0F3D6E)', marginTop: '0.2rem' }}>
             {latest ? `${latest.passed_checks}/${latest.total_checks} OK` : '–'}
           </div>
         </div>
+
         <div
-          className="tc-kpi"
+          className={`tc-kpi ${deploymentAlertCount > 0 ? 'tc-kpi-alert' : ''}`}
           style={{ cursor: 'pointer' }}
           onClick={() => setSubTab('security')}
           title="Zum GitHub-Vercel-Supabase Deployment-Drift-Wächter springen"
         >
-          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Deployment-Sync</div>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+            Deployment-Sync
+          </div>
           <div
             style={{
-              fontSize: '1.28rem',
+              fontSize: '1.25rem',
               fontWeight: 800,
               color:
-                unreachableDeployments.length > 0
-                  ? '#f43f5e'
-                  : driftedDeployments.length > 0
-                  ? '#fbbf24'
+                deploymentAlertCount > 0
+                  ? 'var(--mgmt-orange, #C2410C)'
                   : deployments.length > 0
-                  ? '#4ade80'
-                  : '#9ca3af',
+                  ? 'var(--mgmt-blue, #0F3D6E)'
+                  : 'var(--mgmt-muted, #475569)',
               marginTop: '0.2rem',
             }}
           >
             {unreachableDeployments.length > 0
-              ? `🚨 ${unreachableDeployments.length} OFFLINE`
+              ? `${unreachableDeployments.length} OFFLINE`
               : driftedDeployments.length > 0
-              ? `⚠️ ${driftedDeployments.length} DRIFT`
+              ? `${driftedDeployments.length} DRIFT`
               : deployments.length > 0
-              ? `✓ ${syncedDeploymentsCount}/${deployments.length} SYNC`
+              ? `${syncedDeploymentsCount}/${deployments.length} SYNC`
               : '–'}
           </div>
         </div>
+
         <div className="tc-kpi">
-          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>Auto-Heilungen (25)</div>
-          <div style={{ fontSize: '1.28rem', fontWeight: 800, color: '#a78bfa', marginTop: '0.2rem' }}>{totalAutoHealed} geheilt</div>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+            Auto-Heilungen (25)
+          </div>
+          <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--mgmt-blue, #0F3D6E)', marginTop: '0.2rem' }}>
+            {totalAutoHealed} geheilt
+          </div>
         </div>
-        <div className="tc-kpi">
-          <div style={{ fontSize: '0.73rem', color: '#9ca3af', textTransform: 'uppercase' }}>[SONAR-TECH] / KI-Radar</div>
-          <div style={{ fontSize: '1.28rem', fontWeight: 800, color: techTickets.length > 0 ? '#f43f5e' : openRadarCount > 0 ? '#c084fc' : '#4ade80', marginTop: '0.2rem' }}>
+
+        <div className={`tc-kpi ${techTickets.length > 0 ? 'tc-kpi-alert' : ''}`}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+            [SONAR-TECH] / KI-Radar
+          </div>
+          <div
+            style={{
+              fontSize: '1.25rem',
+              fontWeight: 800,
+              color: techTickets.length > 0 ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)',
+              marginTop: '0.2rem',
+            }}
+          >
             {techTickets.length} / {openRadarCount}
           </div>
         </div>
       </div>
 
       <div className="tc-tabs">
-        <button type="button" className={`tc-tab ${subTab === 'checkups' ? 'tc-tab-active' : ''}`} onClick={() => setSubTab('checkups')}>
-          🩺 Diagnose- &amp; Selbstheilungs-Logs ({logs.length})
+        <button
+          type="button"
+          className={`tc-tab ${subTab === 'checkups' ? 'tc-tab-active' : ''}`}
+          onClick={() => setSubTab('checkups')}
+        >
+          Diagnose- &amp; Selbstheilungs-Logs ({logs.length})
         </button>
         <button
           type="button"
           className={`tc-tab ${
             subTab === 'security'
               ? 'tc-tab-active'
-              : isDefconLocked || unreachableDeployments.length > 0
+              : isDefconLocked || deploymentAlertCount > 0
               ? 'tc-tab-alert'
-              : driftedDeployments.length > 0
-              ? 'tc-tab-warn'
               : ''
           }`}
           onClick={() => setSubTab('security')}
         >
-          🚨 Sicherheit, DEFCON &amp; Drift-Wächter
+          Sicherheit, DEFCON &amp; Drift-Wächter
           {activeQuarantineCount + deploymentAlertCount > 0
             ? ` (${activeQuarantineCount + deploymentAlertCount})`
             : ''}
         </button>
-        <button type="button" className={`tc-tab ${subTab === 'organs' ? 'tc-tab-active' : ''}`} onClick={() => setSubTab('organs')}>
-          🌐 Organ- &amp; Redundanz-Registry ({ORGAN_REGISTRY.length})
+        <button
+          type="button"
+          className={`tc-tab ${subTab === 'organs' ? 'tc-tab-active' : ''}`}
+          onClick={() => setSubTab('organs')}
+        >
+          Organ- &amp; Redundanz-Registry ({ORGAN_REGISTRY.length})
         </button>
-        <button type="button" className={`tc-tab ${subTab === 'radar_audit' ? 'tc-tab-active' : ''}`} onClick={() => setSubTab('radar_audit')}>
-          🤖 Tech-Mail / KI-Radar ({openRadarCount}) &amp; HQ-Audit ({auditEntries.length})
+        <button
+          type="button"
+          className={`tc-tab ${subTab === 'radar_audit' ? 'tc-tab-active' : ''}`}
+          onClick={() => setSubTab('radar_audit')}
+        >
+          Tech-Mail / KI-Radar ({openRadarCount}) &amp; HQ-Audit ({auditEntries.length})
         </button>
       </div>
 
       {feedbackMsg && (
-        <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', borderRadius: '10px', background: 'rgba(16,185,129,0.16)', border: '1px solid rgba(16,185,129,0.4)', color: '#6ee7b7', fontSize: '0.86rem' }}>
+        <div
+          style={{
+            marginBottom: '1rem',
+            padding: '0.75rem 1rem',
+            borderRadius: '10px',
+            background: 'var(--mgmt-blue-soft, #EBF4FC)',
+            border: '1px solid var(--mgmt-blue, #0F3D6E)',
+            color: 'var(--mgmt-blue, #0F3D6E)',
+            fontSize: '0.86rem',
+            fontWeight: 600,
+          }}
+        >
           {feedbackMsg}
         </div>
       )}
+
       {errorMsg && (
-        <div role="alert" style={{ marginBottom: '1rem', padding: '0.75rem 1rem', borderRadius: '10px', background: 'rgba(239,68,68,0.18)', border: '1px solid rgba(239,68,68,0.45)', color: '#fca5a5', fontSize: '0.86rem' }}>
+        <div
+          role="alert"
+          style={{
+            marginBottom: '1rem',
+            padding: '0.75rem 1rem',
+            borderRadius: '10px',
+            background: 'var(--mgmt-orange-soft, #FFF7ED)',
+            border: '1px solid var(--mgmt-orange, #C2410C)',
+            color: 'var(--mgmt-orange, #C2410C)',
+            fontSize: '0.86rem',
+            fontWeight: 600,
+          }}
+        >
           {errorMsg}
         </div>
       )}
@@ -528,15 +609,29 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       {techTickets.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1.2rem' }}>
           {techTickets.map((t) => (
-            <div key={t.id} className="tc-card" style={{ borderLeft: '4px solid #f43f5e', background: 'rgba(244,63,94,0.1)' }}>
+            <div
+              key={t.id}
+              className="tc-card"
+              style={{
+                borderLeft: '4px solid var(--mgmt-orange, #C2410C)',
+                background: 'var(--mgmt-orange-soft, #FFF7ED)',
+                borderColor: 'rgba(194,65,12,0.4)',
+              }}
+            >
               <div className="tc-between">
                 <div>
-                  <strong style={{ color: '#fda4af' }}>🚨 {t.subject}</strong>
-                  <div style={{ fontSize: '0.76rem', color: '#cbd5e1' }}>Gemeldet am {new Date(t.created_at).toLocaleString('de-DE')}</div>
+                  <strong style={{ color: 'var(--mgmt-orange, #C2410C)' }}>{t.subject}</strong>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--mgmt-muted, #475569)', marginTop: '0.15rem' }}>
+                    Gemeldet am {new Date(t.created_at).toLocaleString('de-DE')}
+                  </div>
                 </div>
-                <div style={{ display: 'flex', gap: '0.45rem' }}>
-                  <button type="button" className="tc-chip" onClick={() => handlePromoteAlertToTask(t)}>📋 +Tech-Aufgabe</button>
-                  <button type="button" className="tc-chip" style={{ color: '#86efac' }} onClick={() => handleResolveTechTicket(t)}>✓ Behoben</button>
+                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <button type="button" className="tc-chip" onClick={() => handlePromoteAlertToTask(t)}>
+                    + Tech-Aufgabe
+                  </button>
+                  <button type="button" className="tc-chip tc-chip-pri" onClick={() => handleResolveTechTicket(t)}>
+                    Behoben
+                  </button>
                 </div>
               </div>
             </div>
@@ -545,7 +640,9 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       )}
 
       {loading && subTab === 'checkups' ? (
-        <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af' }}>Lade Technik-Leitwarte...</div>
+        <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--mgmt-muted, #475569)' }}>
+          Lade Technik-Leitwarte...
+        </div>
       ) : subTab === 'security' ? (
         <SecurityDefensePanel
           onDataChanged={() => {
@@ -560,36 +657,60 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
         />
       ) : subTab === 'checkups' ? (
         logs.length === 0 ? (
-          <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af', background: 'rgba(31,41,55,0.4)', borderRadius: '12px' }}>
+          <div
+            style={{
+              padding: '2.5rem',
+              textAlign: 'center',
+              color: 'var(--mgmt-muted, #475569)',
+              background: 'var(--mgmt-bg, #F4F3EE)',
+              border: '1px solid var(--mgmt-border, #D6DCE5)',
+              borderRadius: '12px',
+            }}
+          >
             Noch keine Einträge in system_check_logs sichtbar.
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {logs.map((log) => {
               const isOpen = expandedLogId === log.id;
-              const col = statusColor(log.overall_status);
+              const col = statusAccent(log.overall_status);
+              const ok = isStatusOk(log.overall_status);
               return (
                 <div key={log.id} className="tc-card" style={{ borderLeft: `4px solid ${col}` }}>
                   <div className="tc-between">
-                    <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                      <span style={{ fontFamily: 'monospace', fontSize: '0.8rem', fontWeight: 800, color: col }}>{log.protocol_number}</span>
-                      <span style={{ fontSize: '0.78rem', color: '#cbd5e1' }}>
-                        {new Date(log.created_at).toLocaleString('de-DE')} • Modus: {log.trigger_mode}
+                    <div style={{ display: 'flex', gap: '0.55rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span
+                        className={`tc-badge ${ok ? '' : 'tc-badge-alert'}`}
+                        style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                      >
+                        {log.protocol_number}
                       </span>
-                      <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>({log.duration_ms} ms • Geheilt: {log.auto_healed_count})</span>
-                      {log.alert_task_id && (
-                        <span style={{ padding: '0.12rem 0.5rem', borderRadius: '5px', background: 'rgba(56,189,248,0.16)', color: '#7dd3fc', fontSize: '0.72rem', fontWeight: 700 }}>
-                          ✓ Auto-Task im HQ
-                        </span>
-                      )}
+                      <span style={{ fontSize: '0.78rem', color: 'var(--mgmt-muted, #475569)' }}>
+                        {new Date(log.created_at).toLocaleString('de-DE')} · Modus: {log.trigger_mode}
+                      </span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--mgmt-muted, #475569)' }}>
+                        ({log.duration_ms} ms · Geheilt: {log.auto_healed_count})
+                      </span>
+                      {log.alert_task_id && <span className="tc-badge">Auto-Task im HQ</span>}
                     </div>
                     <button type="button" className="tc-chip" onClick={() => setExpandedLogId(isOpen ? null : log.id)}>
-                      {isOpen ? '▲ Details schließen' : '▼ Prüfdetails'}
+                      {isOpen ? 'Details schließen' : 'Prüfdetails'}
                     </button>
                   </div>
-                  <div style={{ fontSize: '0.88rem', color: '#e2e8f0' }}>{log.summary_text}</div>
+                  <div style={{ fontSize: '0.88rem', color: 'var(--mgmt-text, #121722)' }}>{log.summary_text}</div>
                   {isOpen && (
-                    <pre style={{ margin: 0, padding: '0.85rem', borderRadius: '8px', background: '#0b0f19', color: '#a5f3fc', fontSize: '0.75rem', overflowX: 'auto' }}>
+                    <pre
+                      style={{
+                        margin: 0,
+                        padding: '0.85rem',
+                        borderRadius: '8px',
+                        background: 'var(--mgmt-surface, #FDFCF9)',
+                        border: '1px solid var(--mgmt-border, #D6DCE5)',
+                        color: 'var(--mgmt-text, #121722)',
+                        fontSize: '0.75rem',
+                        overflowX: 'auto',
+                      }}
+                    >
                       {JSON.stringify({ checks: log.checks_detail, self_healing: log.self_healing_actions }, null, 2)}
                     </pre>
                   )}
@@ -601,14 +722,38 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       ) : subTab === 'organs' ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '0.9rem' }}>
           {ORGAN_REGISTRY.map((org) => (
-            <div key={org.name} className="tc-card" style={{ borderTop: `3px solid ${org.color}` }}>
-              <strong style={{ fontSize: '1rem', color: org.color }}>{org.name}</strong>
-              <div style={{ fontSize: '0.84rem', color: '#e2e8f0' }}>{org.role}</div>
-              <div style={{ fontSize: '0.76rem', color: '#9ca3af', fontFamily: 'monospace' }}>{org.db}</div>
+            <div
+              key={org.name}
+              className="tc-card"
+              style={{ borderTop: '3px solid var(--mgmt-blue, #0F3D6E)' }}
+            >
+              <strong style={{ fontSize: '0.98rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>{org.name}</strong>
+              <div style={{ fontSize: '0.84rem', color: 'var(--mgmt-text, #121722)' }}>{org.role}</div>
+              <div
+                style={{
+                  fontSize: '0.75rem',
+                  color: 'var(--mgmt-muted, #475569)',
+                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                }}
+              >
+                {org.db}
+              </div>
               <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.25rem' }}>
-                {org.url && <a href={org.url} target="_blank" rel="noopener noreferrer" className="tc-chip" style={{ color: '#6ee7b7' }}>↗ Primär (Vercel)</a>}
-                {org.standbyUrl && <a href={org.standbyUrl} target="_blank" rel="noopener noreferrer" className="tc-chip" style={{ color: '#67e8f9' }}>↗ Standby (Hetzner EU)</a>}
-                {org.publicUrl && <a href={org.publicUrl} target="_blank" rel="noopener noreferrer" className="tc-chip">↗ Produktseite</a>}
+                {org.url && (
+                  <a href={org.url} target="_blank" rel="noopener noreferrer" className="tc-chip tc-chip-pri">
+                    Primär (Vercel)
+                  </a>
+                )}
+                {org.standbyUrl && (
+                  <a href={org.standbyUrl} target="_blank" rel="noopener noreferrer" className="tc-chip">
+                    Standby (Hetzner EU)
+                  </a>
+                )}
+                {org.publicUrl && (
+                  <a href={org.publicUrl} target="_blank" rel="noopener noreferrer" className="tc-chip">
+                    Produktseite
+                  </a>
+                )}
               </div>
             </div>
           ))}
@@ -627,16 +772,25 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
             onError={(msg) => setErrorMsg(msg)}
           />
 
-          <h3 style={{ margin: '0.4rem 0 0 0', fontSize: '1rem', color: '#34d399' }}>
-            🕵️ HQ Actor-Audit-Stream (Transparenz Jens &amp; Nico)
+          <h3 style={{ margin: '0.4rem 0 0 0', fontSize: '1rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>
+            HQ Actor-Audit-Stream (Transparenz Jens &amp; Nico)
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             {auditEntries.map((a) => (
               <div key={a.id} className="tc-card" style={{ padding: '0.75rem 1rem' }}>
                 <div className="tc-between">
-                  <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>{a.summary}</span>
-                  <span style={{ fontSize: '0.74rem', color: '#9ca3af', fontFamily: 'monospace' }}>
-                    [{a.domain.toUpperCase()}] {a.actor_name || a.actor_email || 'System'} • {new Date(a.created_at).toLocaleString('de-DE')}
+                  <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--mgmt-text, #121722)' }}>
+                    {a.summary}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '0.74rem',
+                      color: 'var(--mgmt-muted, #475569)',
+                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                    }}
+                  >
+                    [{a.domain.toUpperCase()}] {a.actor_name || a.actor_email || 'System'} ·{' '}
+                    {new Date(a.created_at).toLocaleString('de-DE')}
                   </span>
                 </div>
               </div>
