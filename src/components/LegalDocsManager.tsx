@@ -1,6 +1,6 @@
 // src/components/LegalDocsManager.tsx
 // HQ-Zentrale für versionierte Rechtsdokumente (AGB, AVV, Datenschutz, Subprozessoren)
-// inkl. automatischer Kunden-Benachrichtigungs-Warteschlange & Notbremse (Abbruch-Puffer)
+// inkl. automatischer Kunden-Benachrichtigungs-Warteschlange & Notbremse im Papier-Weiß- / Schiefer-Dark- & 3-Farben-Design (0 Emojis)
 
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabase';
@@ -54,6 +54,33 @@ const DOC_TYPE_LABELS: Record<DocType, string> = {
   subprocessors: 'Unterauftragsverarbeiter',
   datenschutz: 'Datenschutzhinweise',
 };
+
+const legalStyles = `
+  .ld-wrap { display: flex; flex-direction: column; gap: 1.3rem; color: var(--mgmt-text, #121722); }
+  .ld-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+  .ld-card { background: var(--mgmt-surface, #FDFCF9); border: 1px solid var(--mgmt-border, #D6DCE5); border-radius: 14px; padding: 1.25rem; box-shadow: var(--mgmt-shadow, 0 2px 10px rgba(18,23,34,0.06)); }
+  .ld-card-top { border-top: 4px solid var(--mgmt-blue, #0F3D6E); }
+  .ld-split { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 1.2rem; align-items: start; }
+  @media (max-width: 820px) { .ld-split { grid-template-columns: 1fr; } }
+  .ld-in { width: 100%; padding: 0.56rem 0.78rem; border-radius: 8px; border: 1px solid var(--mgmt-border, #D6DCE5); background: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-text, #121722); font-size: 0.87rem; box-sizing: border-box; }
+  .ld-in:disabled { opacity: 0.78; cursor: not-allowed; }
+  .ld-lbl { display: block; font-size: 0.75rem; color: var(--mgmt-muted, #475569); margin-bottom: 0.28rem; font-weight: 600; }
+  .ld-btn { padding: 0.52rem 0.92rem; border-radius: 8px; border: 1px solid var(--mgmt-border, #D6DCE5); background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); font-weight: 600; font-size: 0.84rem; cursor: pointer; transition: all 0.16s ease; }
+  .ld-btn:hover:not(:disabled) { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .ld-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .ld-btn-pri { background: var(--mgmt-blue, #0F3D6E); border-color: var(--mgmt-blue, #0F3D6E); color: #FDFCF9; font-weight: 700; }
+  .ld-btn-pri:hover:not(:disabled) { background: #0B2E54; border-color: #0B2E54; color: #FDFCF9; }
+  .ld-btn-alert { color: var(--mgmt-orange, #C2410C); border-color: rgba(194,65,12,0.45); background: var(--mgmt-orange-soft, #FFF7ED); font-weight: 700; }
+  .ld-btn-alert:hover:not(:disabled) { background: var(--mgmt-orange, #C2410C); border-color: var(--mgmt-orange, #C2410C); color: #FDFCF9; }
+  .ld-doc-item { text-align: left; padding: 0.72rem 0.85rem; border-radius: 10px; border: 1px solid var(--mgmt-border, #D6DCE5); background: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-text, #121722); cursor: pointer; transition: all 0.14s ease; }
+  .ld-doc-item:hover { border-color: var(--mgmt-blue, #0F3D6E); background: var(--mgmt-blue-soft, #EBF4FC); }
+  .ld-doc-active { border-color: var(--mgmt-blue, #0F3D6E); border-left: 4px solid var(--mgmt-blue, #0F3D6E); background: var(--mgmt-blue-soft, #EBF4FC); }
+  .ld-badge { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; padding: 0.12rem 0.45rem; border-radius: 5px; background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-blue, #0F3D6E); border: 1px solid var(--mgmt-border, #D6DCE5); }
+  .ld-badge-alert { background: var(--mgmt-orange-soft, #FFF7ED); color: var(--mgmt-orange, #C2410C); border-color: rgba(194,65,12,0.4); }
+  .ld-badge-muted { background: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-muted, #475569); border-color: var(--mgmt-border, #D6DCE5); }
+  .ld-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.65rem; padding: 0.7rem 0.9rem; border-radius: 10px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); font-size: 0.82rem; }
+  .ld-in:focus-visible, .ld-btn:focus-visible, .ld-doc-item:focus-visible { outline: 2px solid var(--mgmt-focus, #0F3D6E) !important; outline-offset: 2px !important; }
+`;
 
 function fmtDateTime(iso?: string | null): string {
   if (!iso) return '–';
@@ -248,7 +275,7 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
     } else {
       setFeedback({
         type: 'ok',
-        text: `Veröffentlicht! ${notifyCustomers ? 'Kunden-Benachrichtigungen liegen mit 5-Min.-Puffer in der Warteschlange.' : 'Ohne Mail-Versand aktiv geschaltet.'}`,
+        text: `Veröffentlicht. ${notifyCustomers ? 'Kunden-Benachrichtigungen liegen mit 5-Min.-Puffer in der Warteschlange.' : 'Ohne Mail-Versand aktiv geschaltet.'}`,
       });
       await loadAll();
       onDataChanged?.();
@@ -314,57 +341,50 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
 
   const pendingNotifs = notifications.filter((n) => n.status === 'pending');
 
-  const inputStyle = {
-    width: '100%',
-    padding: '0.55rem 0.75rem',
-    borderRadius: '8px',
-    border: '1px solid #334155',
-    backgroundColor: '#020617',
-    color: '#ffffff',
-    fontSize: '0.88rem',
-    boxSizing: 'border-box' as const,
-  };
-
   return (
-    <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.4rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: '1.35rem', color: '#ffffff' }}>
-            ⚖️ Rechtsdokumente, Versionen &amp; Auto-Benachrichtigungen
-          </h2>
-          <div style={{ fontSize: '0.82rem', color: '#94a3b8', marginTop: '0.2rem' }}>
-            Entwürfe lösen 0 Mails aus · Erst „Veröffentlichen“ aktiviert Click-Wrap-Gate &amp; 5-Min.-Mail-Warteschlange
+    <div className="fade-in ld-wrap">
+      <style>{legalStyles}</style>
+
+      <div className="ld-card ld-card-top">
+        <div className="ld-between">
+          <div>
+            <h2 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: 'var(--mgmt-blue, #0F3D6E)' }}>
+              Rechtsdokumente, Versionen &amp; Auto-Benachrichtigungen
+            </h2>
+            <div style={{ fontSize: '0.82rem', color: 'var(--mgmt-muted, #475569)', marginTop: '0.2rem' }}>
+              Entwürfe lösen 0 Mails aus · Erst „Veröffentlichen“ aktiviert Click-Wrap-Gate &amp; 5-Min.-Mail-Warteschlange
+            </div>
           </div>
-        </div>
-        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => startNewDraft(selectedDoc || undefined)}
-            style={{ padding: '0.55rem 0.95rem', borderRadius: '8px', border: '1px solid #38bdf8', background: 'rgba(56,189,248,0.14)', color: '#7dd3fc', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
-          >
-            + Neue Version (Entwurf)
-          </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={loadAll}
-            style={{ padding: '0.55rem 0.9rem', borderRadius: '8px', border: '1px solid #334155', background: '#1e293b', color: '#e2e8f0', fontWeight: 600, fontSize: '0.84rem', cursor: 'pointer' }}
-          >
-            ↻ Aktualisieren
-          </button>
+          <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="ld-btn ld-btn-pri"
+              onClick={() => startNewDraft(selectedDoc || undefined)}
+            >
+              + Neue Version (Entwurf)
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              className="ld-btn"
+              onClick={loadAll}
+            >
+              Aktualisieren
+            </button>
+          </div>
         </div>
       </div>
 
       {feedback && (
         <div
-          role="status"
+          role={feedback.type === 'err' ? 'alert' : 'status'}
           style={{
             padding: '0.75rem 1rem',
             borderRadius: '10px',
-            backgroundColor: feedback.type === 'ok' ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)',
-            border: `1px solid ${feedback.type === 'ok' ? '#10b981' : '#f43f5e'}`,
-            color: feedback.type === 'ok' ? '#6ee7b7' : '#fda4af',
-            fontSize: '0.88rem',
+            backgroundColor: feedback.type === 'ok' ? 'var(--mgmt-blue-soft, #EBF4FC)' : 'var(--mgmt-orange-soft, #FFF7ED)',
+            border: `1px solid ${feedback.type === 'ok' ? 'var(--mgmt-blue, #0F3D6E)' : 'var(--mgmt-orange, #C2410C)'}`,
+            color: feedback.type === 'ok' ? 'var(--mgmt-blue, #0F3D6E)' : 'var(--mgmt-orange, #C2410C)',
+            fontSize: '0.86rem',
             fontWeight: 600,
           }}
         >
@@ -373,38 +393,38 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
       )}
 
       {/* Hauptbereich: Liste links, Editor rechts */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 320px) 1fr', gap: '1.2rem', alignItems: 'start' }}>
-        <div style={{ background: '#111827', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>
+      <div className="ld-split">
+        <div className="ld-card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--mgmt-blue, #0F3D6E)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Dokument-Versionen ({docs.length})
           </div>
-          {loading && <div style={{ fontSize: '0.84rem', color: '#94a3b8' }}>Lade...</div>}
+          {loading && <div style={{ fontSize: '0.84rem', color: 'var(--mgmt-muted, #475569)' }}>Lade...</div>}
           {docs.map((d) => {
             const active = d.id === selectedId;
-            const badgeColor = d.status === 'published' ? '#10b981' : d.status === 'draft' ? '#fbbf24' : '#64748b';
+            const badgeClass =
+              d.status === 'published'
+                ? 'ld-badge'
+                : d.status === 'draft'
+                  ? 'ld-badge ld-badge-alert'
+                  : 'ld-badge ld-badge-muted';
             return (
               <button
                 key={d.id}
                 type="button"
                 onClick={() => selectDoc(d)}
-                style={{
-                  textAlign: 'left',
-                  padding: '0.7rem 0.8rem',
-                  borderRadius: '9px',
-                  border: active ? '1.5px solid #00E5FF' : '1px solid rgba(255,255,255,0.08)',
-                  background: active ? '#1f2937' : '#0b0f19',
-                  color: '#f8fafc',
-                  cursor: 'pointer',
-                }}
+                className={`ld-doc-item ${active ? 'ld-doc-active' : ''}`}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
-                  <strong style={{ fontSize: '0.84rem' }}>{DOC_TYPE_LABELS[d.doc_type]}</strong>
-                  <span style={{ fontSize: '0.7rem', fontWeight: 800, color: badgeColor, textTransform: 'uppercase' }}>
+                  <strong style={{ fontSize: '0.84rem', color: 'var(--mgmt-text, #121722)' }}>
+                    {DOC_TYPE_LABELS[d.doc_type]}
+                  </strong>
+                  <span className={badgeClass}>
                     {d.status} · v{d.version}
                   </span>
                 </div>
-                <div style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: '0.2rem' }}>
-                  Ab {toDateInputValue(d.effective_from)} {d.requires_reacceptance ? '· Click-Wrap Pflicht' : ''}
+                <div style={{ fontSize: '0.74rem', color: 'var(--mgmt-muted, #475569)', marginTop: '0.25rem' }}>
+                  Ab {toDateInputValue(d.effective_from)}
+                  {d.requires_reacceptance ? ' · Click-Wrap Pflicht' : ''}
                 </div>
               </button>
             );
@@ -412,15 +432,15 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
         </div>
 
         {/* Editor */}
-        <div style={{ background: '#111827', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px 160px', gap: '0.75rem' }}>
+        <div className="ld-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.3rem' }}>Dokumenttyp</label>
+              <label className="ld-lbl">Dokumenttyp</label>
               <select
                 disabled={!isEditable || Boolean(selectedId)}
                 value={docType}
                 onChange={(e) => setDocType(e.target.value as DocType)}
-                style={inputStyle}
+                className="ld-in"
               >
                 <option value="agb">B2B-AGB</option>
                 <option value="avv">AVV (Art. 28 DSGVO)</option>
@@ -429,22 +449,22 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
               </select>
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.3rem' }}>Version</label>
-              <input disabled={!isEditable} value={version} onChange={(e) => setVersion(e.target.value)} style={inputStyle} />
+              <label className="ld-lbl">Version</label>
+              <input disabled={!isEditable} value={version} onChange={(e) => setVersion(e.target.value)} className="ld-in" />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.3rem' }}>Gültig ab</label>
-              <input type="date" disabled={!isEditable} value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} style={inputStyle} />
+              <label className="ld-lbl">Gültig ab</label>
+              <input type="date" disabled={!isEditable} value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} className="ld-in" />
             </div>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.3rem' }}>Titel</label>
-            <input disabled={!isEditable} value={title} onChange={(e) => setTitle(e.target.value)} style={inputStyle} />
+            <label className="ld-lbl">Titel</label>
+            <input disabled={!isEditable} value={title} onChange={(e) => setTitle(e.target.value)} className="ld-in" />
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.3rem' }}>
+            <label className="ld-lbl">
               Änderungs-Zusammenfassung (erscheint in der Kunden-Info-Mail &amp; im Cockpit-Banner)
             </label>
             <input
@@ -452,12 +472,12 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
               placeholder="z. B. Neuer EU-Subprozessor ergänzt / Preisanpassung ab 01.02.2027"
               value={changeSummary}
               onChange={(e) => setChangeSummary(e.target.value)}
-              style={inputStyle}
+              className="ld-in"
             />
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.3rem' }}>
+            <label className="ld-lbl">
               Dokumenttext (Markdown / Klartext – später 1:1 aus Rechtskanzlei-Skill einfügen)
             </label>
             <textarea
@@ -465,11 +485,12 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
               rows={10}
               value={contentMd}
               onChange={(e) => setContentMd(e.target.value)}
-              style={{ ...inputStyle, fontFamily: 'monospace', lineHeight: 1.5, resize: 'vertical' }}
+              className="ld-in"
+              style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', lineHeight: 1.5, resize: 'vertical' }}
             />
           </div>
 
-          <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', fontSize: '0.84rem', color: '#e2e8f0' }}>
+          <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', fontSize: '0.84rem', color: 'var(--mgmt-text, #121722)' }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', cursor: isEditable ? 'pointer' : 'default' }}>
               <input type="checkbox" disabled={!isEditable} checked={notifyCustomers} onChange={(e) => setNotifyCustomers(e.target.checked)} />
               Kunden automatisch per E-Mail informieren (5-Min.-Puffer)
@@ -480,10 +501,10 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
             </label>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', paddingTop: '0.65rem', borderTop: '1px solid var(--mgmt-border, #D6DCE5)' }}>
             {!isEditable ? (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', width: '100%' }}>
-                <span style={{ fontSize: '0.82rem', color: '#fbbf24' }}>
+                <span style={{ fontSize: '0.82rem', color: 'var(--mgmt-muted, #475569)', fontWeight: 600 }}>
                   Veröffentlichte/archivierte Versionen sind revisionssicher schreibgeschützt. Nutze „+ Neue Version (Entwurf)“.
                 </span>
                 {selectedDoc?.status === 'published' && (
@@ -491,30 +512,30 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
                     type="button"
                     disabled={saving}
                     onClick={handleArchivePublished}
-                    style={{ padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid #f59e0b', background: 'rgba(245,158,11,0.14)', color: '#fde68a', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+                    className="ld-btn ld-btn-alert"
                   >
-                    📦 Archivieren (aus Gate nehmen)
+                    Archivieren (aus Gate nehmen)
                   </button>
                 )}
               </div>
             ) : (
-              <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   disabled={saving}
                   onClick={handleSaveDraft}
-                  style={{ padding: '0.6rem 1.05rem', borderRadius: '8px', border: '1px solid #475569', background: '#1e293b', color: '#ffffff', fontWeight: 700, fontSize: '0.86rem', cursor: 'pointer' }}
+                  className="ld-btn"
                 >
-                  💾 Als Entwurf speichern
+                  Als Entwurf speichern
                 </button>
                 {selectedDoc?.status === 'draft' && (
                   <button
                     type="button"
                     disabled={saving}
                     onClick={handlePublish}
-                    style={{ padding: '0.6rem 1.15rem', borderRadius: '8px', border: 'none', background: '#10b981', color: '#020617', fontWeight: 800, fontSize: '0.86rem', cursor: 'pointer' }}
+                    className="ld-btn ld-btn-pri"
                   >
-                    🚀 Jetzt veröffentlichen &amp; Automatik starten
+                    Jetzt veröffentlichen &amp; Automatik starten
                   </button>
                 )}
               </div>
@@ -524,70 +545,100 @@ export default function LegalDocsManager({ onDataChanged }: { onDataChanged?: ()
       </div>
 
       {/* Automatische Kunden-Benachrichtigungen (Warteschlange + Notbremse) */}
-      <div style={{ background: '#111827', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '1.15rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.8rem' }}>
-          <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#ffffff' }}>
-            📨 Auto-Benachrichtigungs-Warteschlange (inkl. Tarif-Wächter) · {pendingNotifs.length} ausstehend
+      <div className="ld-card">
+        <div className="ld-between" style={{ marginBottom: '0.85rem' }}>
+          <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>
+            Auto-Benachrichtigungs-Warteschlange (inkl. Tarif-Wächter) · {pendingNotifs.length} ausstehend
           </h3>
           <button
             type="button"
             disabled={saving}
             onClick={handleRunNotifierNow}
-            style={{ padding: '0.45rem 0.85rem', borderRadius: '8px', border: '1px solid rgba(16,185,129,0.45)', background: 'rgba(16,185,129,0.12)', color: '#6ee7b7', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+            className="ld-btn"
           >
-            ▶ Fällige jetzt versenden
+            Fällige jetzt versenden
           </button>
         </div>
 
         {notifications.length === 0 ? (
-          <div style={{ fontSize: '0.84rem', color: '#94a3b8' }}>Noch keine automatischen Kunden-Benachrichtigungen in der Warteschlange.</div>
+          <div style={{ fontSize: '0.84rem', color: 'var(--mgmt-muted, #475569)' }}>
+            Noch keine automatischen Kunden-Benachrichtigungen in der Warteschlange.
+          </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {notifications.slice(0, 12).map((n) => (
-              <div
-                key={n.id}
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', padding: '0.65rem 0.85rem', borderRadius: '8px', background: '#0b0f19', border: '1px solid rgba(255,255,255,0.06)', fontSize: '0.82rem' }}
-              >
-                <div>
-                  <strong style={{ color: '#ffffff' }}>{n.subject}</strong>{' '}
-                  <span style={{ color: '#94a3b8' }}>→ {n.recipient_email}</span>
-                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.15rem' }}>
-                    Status: <strong style={{ color: n.status === 'sent' ? '#10b981' : n.status === 'pending' ? '#fbbf24' : '#f43f5e' }}>{n.status.toUpperCase()}</strong> · Geplant: {fmtDateTime(n.scheduled_at)}
-                    {n.error_message ? ` · Fehler: ${n.error_message}` : ''}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            {notifications.slice(0, 12).map((n) => {
+              const isAlert = n.status === 'pending' || n.status === 'failed' || n.status === 'cancelled';
+              return (
+                <div
+                  key={n.id}
+                  className="ld-row"
+                  style={{
+                    borderLeft: `4px solid ${isAlert ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)'}`,
+                  }}
+                >
+                  <div>
+                    <strong style={{ color: 'var(--mgmt-text, #121722)' }}>{n.subject}</strong>{' '}
+                    <span style={{ color: 'var(--mgmt-muted, #475569)' }}>-&gt; {n.recipient_email}</span>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--mgmt-muted, #475569)', marginTop: '0.18rem' }}>
+                      Status:{' '}
+                      <strong style={{ color: isAlert ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)' }}>
+                        {n.status.toUpperCase()}
+                      </strong>{' '}
+                      · Geplant: {fmtDateTime(n.scheduled_at)}
+                      {n.error_message ? ` · Fehler: ${n.error_message}` : ''}
+                    </div>
                   </div>
+                  {n.status === 'pending' && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleCancelNotification(n.id)}
+                      className="ld-btn ld-btn-alert"
+                      style={{ padding: '0.38rem 0.72rem', fontSize: '0.78rem' }}
+                    >
+                      Notbremse (Abbrechen)
+                    </button>
+                  )}
                 </div>
-                {n.status === 'pending' && (
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => handleCancelNotification(n.id)}
-                    style={{ padding: '0.4rem 0.75rem', borderRadius: '7px', border: '1px solid #f43f5e', background: 'rgba(244,63,94,0.16)', color: '#fda4af', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
-                  >
-                    🛑 Notbremse (Abbrechen)
-                  </button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
       {/* Revisionssicheres Click-Wrap-Protokoll */}
-      <div style={{ background: '#111827', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '1.15rem' }}>
-        <h3 style={{ margin: '0 0 0.65rem 0', fontSize: '1.05rem', color: '#ffffff' }}>
-          ✅ Click-Wrap-Zustimmungsprotokoll ({acceptances.length} Nachweise)
+      <div className="ld-card">
+        <h3 style={{ margin: '0 0 0.75rem 0', fontSize: '1.05rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>
+          Click-Wrap-Zustimmungsprotokoll ({acceptances.length} Nachweise)
         </h3>
         {acceptances.length === 0 ? (
-          <div style={{ fontSize: '0.84rem', color: '#94a3b8' }}>Noch keine Kunden-Zustimmungen protokolliert.</div>
+          <div style={{ fontSize: '0.84rem', color: 'var(--mgmt-muted, #475569)' }}>
+            Noch keine Kunden-Zustimmungen protokolliert.
+          </div>
         ) : (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
             {acceptances.slice(0, 15).map((a) => (
-              <div key={a.id} style={{ padding: '0.5rem 0.75rem', borderRadius: '8px', background: '#0b0f19', border: '1px solid rgba(16,185,129,0.28)', fontSize: '0.78rem', color: '#cbd5e1' }}>
+              <div
+                key={a.id}
+                style={{
+                  padding: '0.55rem 0.8rem',
+                  borderRadius: '8px',
+                  background: 'var(--mgmt-bg, #F4F3EE)',
+                  border: '1px solid var(--mgmt-border, #D6DCE5)',
+                  borderLeft: '3px solid var(--mgmt-blue, #0F3D6E)',
+                  fontSize: '0.78rem',
+                  color: 'var(--mgmt-text, #121722)',
+                }}
+              >
                 <div>
-                  <strong style={{ color: '#6ee7b7' }}>{a.doc_type.toUpperCase()} v{a.version}</strong> · {a.user_email || a.user_id}
+                  <strong style={{ color: 'var(--mgmt-blue, #0F3D6E)' }}>
+                    {a.doc_type.toUpperCase()} v{a.version}
+                  </strong>{' '}
+                  · {a.user_email || a.user_id}
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '0.15rem' }}>
-                  Akzeptiert: {fmtDateTime(a.accepted_at)}{a.content_hash ? ` · SHA-256: ${a.content_hash.slice(0, 12)}…` : ''}
+                <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', marginTop: '0.15rem' }}>
+                  Akzeptiert: {fmtDateTime(a.accepted_at)}
+                  {a.content_hash ? ` · SHA-256: ${a.content_hash.slice(0, 12)}…` : ''}
                 </div>
               </div>
             ))}
