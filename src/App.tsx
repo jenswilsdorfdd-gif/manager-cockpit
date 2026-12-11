@@ -30,6 +30,7 @@ import MobileEmergencyScreen from './components/MobileEmergencyScreen';
 
 export type RouteMode = PublicRoute | 'barrierefreiheit';
 type ManagementView = 'dashboard' | 'tasks' | 'finance' | 'crm' | 'saas' | 'legal' | 'chat' | 'tech';
+type ThemeMode = 'light' | 'dark';
 
 const ROUTE_PATHS: Record<RouteMode, string> = {
   home: '/',
@@ -54,6 +55,15 @@ const ROUTE_TITLES: Record<RouteMode, string> = {
   barrierefreiheit: 'Erklärung zur Barrierefreiheit (BFSG / WCAG 2.1 AA) – SONAR Hub',
   management: 'SONAR Manager Cockpit – Internes HQ',
 };
+
+function getInitialTheme(): ThemeMode {
+  if (typeof window === 'undefined') return 'light';
+  try {
+    return window.localStorage.getItem('sonar_mgmt_theme') === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
 
 function getEmergencyTokenFromUrl(): string {
   if (typeof window === 'undefined') return '';
@@ -92,23 +102,13 @@ function detectCurrentRoute(): RouteMode {
   ) {
     return 'management';
   }
-  if (path === '/cockpit' || path === '/cockpit.html' || path === '/sonar-cockpit') {
-    return 'cockpit';
-  }
-  if (path === '/foerdercockpit' || path === '/foerder-cockpit' || path === '/foerder') {
-    return 'foerdercockpit';
-  }
-  if (path === '/managercockpit' || path === '/manager-cockpit') {
-    return 'managercockpit';
-  }
+  if (path === '/cockpit' || path === '/cockpit.html' || path === '/sonar-cockpit') return 'cockpit';
+  if (path === '/foerdercockpit' || path === '/foerder-cockpit' || path === '/foerder') return 'foerdercockpit';
+  if (path === '/managercockpit' || path === '/manager-cockpit') return 'managercockpit';
   if (path === '/impressum') return 'impressum';
   if (path === '/datenschutz') return 'datenschutz';
   if (path === '/rechtliches' || path === '/agb' || path === '/haftung') return 'rechtliches';
-  if (
-    path === '/barrierefreiheit' ||
-    path === '/barrierefreiheitserklaerung' ||
-    path === '/accessibility'
-  ) {
+  if (path === '/barrierefreiheit' || path === '/barrierefreiheitserklaerung' || path === '/accessibility') {
     return 'barrierefreiheit';
   }
   return 'home';
@@ -121,44 +121,88 @@ function shouldReduceMotion(): boolean {
   } catch {
     // Ignorieren im Privatmodus
   }
-  return Boolean(
-    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
+  return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
 const styleSheet = `
-  .fade-in { animation: fadeIn 0.28s ease-out forwards; }
+  .mgmt-root {
+    --mgmt-bg: #F4F3EE;
+    --mgmt-surface: #FDFCF9;
+    --mgmt-surface-soft: #EBF4FC;
+    --mgmt-border: #D6DCE5;
+    --mgmt-text: #121722;
+    --mgmt-muted: #475569;
+    --mgmt-blue: #0F3D6E;
+    --mgmt-blue-soft: #EBF4FC;
+    --mgmt-orange: #C2410C;
+    --mgmt-orange-soft: #FFF7ED;
+    --mgmt-focus: #0F3D6E;
+    --mgmt-shadow: 0 2px 10px rgba(18, 23, 34, 0.06);
+    --mgmt-shadow-hover: 0 10px 24px rgba(15, 61, 110, 0.12);
+    min-height: 100vh;
+    background-color: var(--mgmt-bg);
+    color: var(--mgmt-text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .mgmt-root[data-theme="dark"] {
+    --mgmt-bg: #121722;
+    --mgmt-surface: #1A2233;
+    --mgmt-surface-soft: #222D42;
+    --mgmt-border: #2C3952;
+    --mgmt-text: #F4F3EE;
+    --mgmt-muted: #9FB0C8;
+    --mgmt-blue: #3B82C4;
+    --mgmt-blue-soft: rgba(59, 130, 196, 0.16);
+    --mgmt-orange: #EA580C;
+    --mgmt-orange-soft: rgba(234, 88, 12, 0.16);
+    --mgmt-focus: #EBF4FC;
+    --mgmt-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    --mgmt-shadow-hover: 0 12px 26px rgba(0, 0, 0, 0.42);
+  }
+  .fade-in { animation: fadeIn 0.22s ease-out forwards; }
   @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(12px); }
+    from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
   }
-  .hover-scale { transition: transform 0.18s ease, box-shadow 0.18s ease; }
-  .hover-scale:hover { transform: translateY(-3px); box-shadow: 0 15px 22px -5px rgba(0, 0, 0, 0.45) !important; }
+  .hover-scale { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+  .hover-scale:hover { transform: translateY(-2px); box-shadow: var(--mgmt-shadow-hover) !important; border-color: var(--mgmt-blue) !important; }
   .hover-scale:focus-visible,
-  .back-btn:focus-visible,
-  .logout-btn:focus-visible,
+  .mgmt-btn:focus-visible,
   .mgmt-nav-btn:focus-visible,
   .mgmt-ws-select:focus-visible {
-    outline: 3px solid #00E5FF !important;
-    outline-offset: 3px !important;
+    outline: 3px solid var(--mgmt-focus) !important;
+    outline-offset: 2px !important;
   }
-  .back-btn, .logout-btn, .mgmt-nav-btn { transition: all 0.18s ease; }
-  .back-btn:hover { background-color: #374151 !important; }
-  .logout-btn:hover { background-color: rgba(244, 63, 94, 0.14) !important; color: #fda4af !important; }
-  .mgmt-shell { max-width: 1280px; margin: 0 auto; }
-  .mgmt-nav { display: flex; gap: 0.45rem; flex-wrap: wrap; padding: 0.7rem; background: #111827; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; margin-bottom: 1.6rem; align-items: center; }
-  .mgmt-nav-btn { padding: 0.5rem 0.9rem; border-radius: 8px; border: 1px solid transparent; background: transparent; color: #cbd5e1; font-weight: 600; font-size: 0.84rem; cursor: pointer; }
-  .mgmt-nav-btn:hover { background: rgba(255,255,255,0.06); color: #ffffff; }
-  .mgmt-nav-active { background: #1f2937 !important; color: #ffffff !important; border-color: rgba(6,182,212,0.55) !important; }
-  .mgmt-grid-a { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1.2rem; }
-  .mgmt-card { border-radius: 16px; padding: 1.45rem; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3); color: #ffffff; display: flex; flex-direction: column; justify-content: space-between; gap: 0.95rem; }
-  .mgmt-card-box { font-size: 0.9rem; background: rgba(0,0,0,0.24); padding: 0.9rem 1.05rem; border-radius: 12px; display: flex; flex-direction: column; gap: 0.38rem; }
-  .mgmt-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-  .mgmt-skip { position: absolute; left: -9999px; top: 0; background: #00E5FF; color: #0b0f19; padding: 0.6rem 1rem; font-weight: 800; z-index: 100; border-radius: 0 0 8px 0; }
+  .mgmt-shell { max-width: 1280px; margin: 0 auto; padding: 1.5rem 1.75rem 3rem 1.75rem; }
+  .mgmt-header { margin-bottom: 1.15rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--mgmt-border); }
+  .mgmt-btn { padding: 0.52rem 0.95rem; border-radius: 8px; border: 1px solid var(--mgmt-border); background: var(--mgmt-surface); color: var(--mgmt-text); cursor: pointer; font-weight: 600; font-size: 0.84rem; transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease; }
+  .mgmt-btn:hover { background: var(--mgmt-blue-soft); border-color: var(--mgmt-blue); color: var(--mgmt-blue); }
+  .mgmt-btn-primary { background: var(--mgmt-blue); border-color: var(--mgmt-blue); color: #FDFCF9; }
+  .mgmt-btn-primary:hover { background: #0B2E54; border-color: #0B2E54; color: #FDFCF9; }
+  .mgmt-btn-danger { color: var(--mgmt-orange); border-color: rgba(194, 65, 12, 0.35); background: transparent; }
+  .mgmt-btn-danger:hover { background: var(--mgmt-orange-soft); border-color: var(--mgmt-orange); color: var(--mgmt-orange); }
+  .mgmt-ws-select { padding: 0.52rem 0.85rem; border-radius: 8px; background: var(--mgmt-surface); color: var(--mgmt-blue); border: 1px solid var(--mgmt-blue); font-weight: 700; font-size: 0.84rem; cursor: pointer; }
+  .mgmt-nav { display: flex; gap: 0.4rem; flex-wrap: wrap; padding: 0.55rem 0.65rem; background: var(--mgmt-surface); border: 1px solid var(--mgmt-border); border-radius: 12px; margin-bottom: 1.6rem; align-items: center; box-shadow: var(--mgmt-shadow); }
+  .mgmt-nav-sep { color: var(--mgmt-muted); font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 0 0.35rem; }
+  .mgmt-nav-btn { padding: 0.48rem 0.88rem; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--mgmt-muted); font-weight: 600; font-size: 0.84rem; cursor: pointer; transition: all 0.16s ease; }
+  .mgmt-nav-btn:hover { background: var(--mgmt-blue-soft); color: var(--mgmt-blue); }
+  .mgmt-nav-active { background: var(--mgmt-blue) !important; color: #FDFCF9 !important; border-color: var(--mgmt-blue) !important; }
+  .mgmt-nav-alert { color: var(--mgmt-orange) !important; border-color: rgba(194, 65, 12, 0.35) !important; background: var(--mgmt-orange-soft) !important; }
+  .mgmt-nav-alert.mgmt-nav-active { background: var(--mgmt-orange) !important; color: #FDFCF9 !important; border-color: var(--mgmt-orange) !important; }
+  .mgmt-grid-a { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1.15rem; }
+  .mgmt-card { border-radius: 14px; padding: 1.35rem; cursor: pointer; background: var(--mgmt-surface); border: 1px solid var(--mgmt-border); border-top: 3px solid var(--mgmt-blue); box-shadow: var(--mgmt-shadow); color: var(--mgmt-text); display: flex; flex-direction: column; justify-content: space-between; gap: 0.9rem; }
+  .mgmt-card-alert { border-top-color: var(--mgmt-orange); }
+  .mgmt-card-title { margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--mgmt-text); letter-spacing: -0.01em; }
+  .mgmt-card-box { font-size: 0.88rem; background: var(--mgmt-bg); border: 1px solid var(--mgmt-border); padding: 0.8rem 0.95rem; border-radius: 10px; display: flex; flex-direction: column; gap: 0.38rem; }
+  .mgmt-row { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+  .mgmt-section-label { font-size: 0.76rem; font-weight: 700; color: var(--mgmt-blue); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.8rem; }
+  .mgmt-badge { font-size: 0.78rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0.25rem 0.65rem; border-radius: 999px; background: var(--mgmt-blue-soft); color: var(--mgmt-blue); font-weight: 700; border: 1px solid var(--mgmt-border); }
+  .mgmt-badge-alert { background: var(--mgmt-orange-soft); color: var(--mgmt-orange); border-color: rgba(194, 65, 12, 0.35); }
+  .mgmt-skip { position: absolute; left: -9999px; top: 0; background: var(--mgmt-blue); color: #FDFCF9; padding: 0.6rem 1rem; font-weight: 700; z-index: 100; border-radius: 0 0 8px 0; text-decoration: none; }
   .mgmt-skip:focus { left: 0; }
   @media (prefers-reduced-motion: reduce) {
     .fade-in { animation: none !important; }
-    .hover-scale, .back-btn, .logout-btn, .mgmt-nav-btn { transition: none !important; }
+    .hover-scale, .mgmt-btn, .mgmt-nav-btn { transition: none !important; }
     .hover-scale:hover { transform: none !important; }
   }
 `;
@@ -225,7 +269,20 @@ function ManagementWorkspaceGuard({
 
   const [activeView, setActiveView] = useState<ManagementView>('dashboard');
   const [kpis, setKpis] = useState<DashboardKpis>(INITIAL_KPIS);
+  const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const wsId = activeWorkspaceId || HQ_WORKSPACE_ID;
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next: ThemeMode = prev === 'light' ? 'dark' : 'light';
+      try {
+        window.localStorage.setItem('sonar_mgmt_theme', next);
+      } catch {
+        // Ignorieren im Privatmodus
+      }
+      return next;
+    });
+  };
 
   // Beim Wechsel auf einen Nicht-HQ-Workspace HQ-exklusive Ansichten automatisch verlassen
   useEffect(() => {
@@ -405,19 +462,14 @@ function ManagementWorkspaceGuard({
 
   if (!session || (!loading && !authenticated)) {
     return (
-      <div style={{ minHeight: '100vh', backgroundColor: '#0b0f19', color: '#f9fafb', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+      <div className="mgmt-root" data-theme={theme}>
         <style>{styleSheet}</style>
-        <div style={{ maxWidth: '800px', margin: '0 auto', padding: '1.25rem 1.5rem 0 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <button
-            type="button"
-            className="back-btn"
-            onClick={onNavigateHome}
-            style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.15)', color: '#9ca3af', padding: '0.45rem 0.9rem', borderRadius: '8px', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600 }}
-          >
+        <div style={{ maxWidth: '800px', margin: '0 auto', padding: '1.25rem 1.5rem 0 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <button type="button" className="mgmt-btn" onClick={onNavigateHome}>
             ← Zurück zu sonar-hub.de
           </button>
-          <span style={{ fontSize: '0.75rem', color: '#6b7280', fontFamily: 'monospace' }}>
-            INTERNES HQ • MANAGEMENT-LOGIN
+          <span style={{ fontSize: '0.75rem', color: 'var(--mgmt-muted)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 700, letterSpacing: '0.06em' }}>
+            INTERNES HQ · MANAGEMENT-LOGIN
           </span>
         </div>
         <Login />
@@ -427,7 +479,7 @@ function ManagementWorkspaceGuard({
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', backgroundColor: '#0b0f19', color: '#9ca3af', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'monospace' }}>
+      <div className="mgmt-root" data-theme={theme} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', color: 'var(--mgmt-muted)' }}>
         <style>{styleSheet}</style>
         Prüfe Management-Workspace &amp; Berechtigung...
       </div>
@@ -437,20 +489,23 @@ function ManagementWorkspaceGuard({
   // HARTE ISOLATIONS-SCHRANKE (geteilte Supabase-Instanz): Fremde Cockpit-/Mandanten-Sessions sperren
   if (!authorized) {
     return (
-      <div style={{ minHeight: '100vh', backgroundColor: '#0b0f19', color: '#f9fafb', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+      <div className="mgmt-root" data-theme={theme} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}>
         <style>{styleSheet}</style>
-        <div role="alert" style={{ maxWidth: '520px', width: '100%', background: '#111827', border: '1px solid rgba(244,63,94,0.45)', borderTop: '4px solid #f43f5e', borderRadius: '16px', padding: '2rem', textAlign: 'center' }}>
-          <h1 style={{ margin: '0 0 0.75rem 0', fontSize: '1.35rem', color: '#fda4af' }}>
-            🔒 Kein Zugriff auf das SONAR Managercockpit
+        <div role="alert" style={{ maxWidth: '520px', width: '100%', background: 'var(--mgmt-surface)', border: '1px solid var(--mgmt-border)', borderTop: '4px solid var(--mgmt-orange)', borderRadius: '14px', padding: '2rem', textAlign: 'center', boxShadow: 'var(--mgmt-shadow)' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--mgmt-orange)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.45rem' }}>
+            Zugriff verweigert
+          </div>
+          <h1 style={{ margin: '0 0 0.75rem 0', fontSize: '1.3rem', color: 'var(--mgmt-text)' }}>
+            Kein Zugriff auf das SONAR Managercockpit
           </h1>
-          <p style={{ color: '#cbd5e1', fontSize: '0.92rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-            Das angemeldete Konto (<strong>{actorEmail || 'Unbekannt'}</strong>) besitzt keine Freigabe für einen Management-Workspace. Fremde Cockpit- oder Portal-Sessions haben hier keinen Zugriff.
+          <p style={{ color: 'var(--mgmt-muted)', fontSize: '0.92rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
+            Das angemeldete Konto (<strong style={{ color: 'var(--mgmt-text)' }}>{actorEmail || 'Unbekannt'}</strong>) besitzt keine Freigabe für einen Management-Workspace. Fremde Cockpit- oder Portal-Sessions haben hier keinen Zugriff.
           </p>
           <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button type="button" className="back-btn" onClick={onNavigateHome} style={{ padding: '0.65rem 1.1rem', borderRadius: '8px', background: '#1f2937', color: '#e5e7eb', border: '1px solid rgba(255,255,255,0.14)', cursor: 'pointer', fontWeight: 600 }}>
+            <button type="button" className="mgmt-btn" onClick={onNavigateHome}>
               ← Zu sonar-hub.de
             </button>
-            <button type="button" className="logout-btn" onClick={onLogout} style={{ padding: '0.65rem 1.1rem', borderRadius: '8px', background: 'rgba(244,63,94,0.18)', color: '#fda4af', border: '1px solid rgba(244,63,94,0.4)', cursor: 'pointer', fontWeight: 700 }}>
+            <button type="button" className="mgmt-btn mgmt-btn-danger" onClick={onLogout}>
               Abmelden &amp; Konto wechseln
             </button>
           </div>
@@ -461,70 +516,58 @@ function ManagementWorkspaceGuard({
 
   return (
     <HqSecurityGate onLogout={onLogout} onNavigateHome={onNavigateHome}>
-      <div style={{ minHeight: '100vh', backgroundColor: '#0b0f19', color: '#f9fafb', padding: '1.5rem 1.75rem 3rem 1.75rem', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+      <div className="mgmt-root" data-theme={theme}>
         <style>{styleSheet}</style>
         <a href="#hauptinhalt" className="mgmt-skip">Direkt zum Hauptinhalt springen</a>
 
         <div className="mgmt-shell">
-          <header style={{ marginBottom: '1.2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+          <header className="mgmt-header">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <span aria-hidden="true" style={{ color: '#ec4899', fontSize: '1.9rem', fontWeight: 700 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+                <span aria-hidden="true" style={{ color: 'var(--mgmt-blue)', fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.04em' }}>
                   ((o))
                 </span>
-                <h1 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 300, color: '#ffffff', letterSpacing: '0.04em' }}>
-                  SONAR <span style={{ fontWeight: 600 }}>MANAGER COCKPIT</span>
+                <h1 style={{ margin: 0, fontSize: '1.48rem', fontWeight: 400, color: 'var(--mgmt-text)', letterSpacing: '0.03em' }}>
+                  SONAR <span style={{ fontWeight: 700, color: 'var(--mgmt-blue)' }}>MANAGER COCKPIT</span>
                 </h1>
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#9ca3af', fontFamily: 'monospace', marginTop: '0.25rem' }}>
-                👤 {actorName} ({actorEmail}) • Workspace: {activeWorkspace?.name || 'SONAR HQ'}
+              <div style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted)', marginTop: '0.28rem' }}>
+                <strong style={{ color: 'var(--mgmt-text)' }}>{actorName}</strong> ({actorEmail}) · Workspace: {activeWorkspace?.name || 'SONAR HQ'}
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '0.55rem', alignItems: 'center', flexWrap: 'wrap' }}>
               {workspaces.length > 1 && (
                 <select
                   aria-label="Aktiven Management-Workspace wählen"
                   className="mgmt-ws-select"
                   value={wsId}
                   onChange={(e) => setActiveWorkspaceId(e.target.value)}
-                  style={{ padding: '0.58rem 0.9rem', borderRadius: '8px', background: '#111827', color: '#fbbf24', border: '1px solid rgba(251,191,36,0.45)', fontWeight: 700, fontSize: '0.84rem', cursor: 'pointer' }}
                 >
                   {workspaces.map((w) => (
                     <option key={w.id} value={w.id}>
-                      {w.is_hq ? '👑 ' : '🏢 '}
+                      {w.is_hq ? 'HQ: ' : 'Workspace: '}
                       {w.name}
                     </option>
                   ))}
                 </select>
               )}
 
-              <button
-                type="button"
-                className="back-btn"
-                onClick={onNavigateHome}
-                style={{ padding: '0.58rem 0.95rem', backgroundColor: 'transparent', color: '#22d3ee', border: '1px solid rgba(34,211,238,0.35)', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.84rem' }}
-              >
+              <button type="button" className="mgmt-btn" onClick={toggleTheme} aria-label="Farbschema umschalten">
+                {theme === 'light' ? 'Dunkelmodus' : 'Papier-Weiß'}
+              </button>
+
+              <button type="button" className="mgmt-btn" onClick={onNavigateHome}>
                 Öffentliche Seite
               </button>
 
               {activeView !== 'dashboard' && (
-                <button
-                  type="button"
-                  className="back-btn"
-                  onClick={() => setActiveView('dashboard')}
-                  style={{ padding: '0.58rem 1rem', backgroundColor: '#1f2937', color: '#ffffff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.84rem' }}
-                >
-                  ← Zurück zum Dashboard
+                <button type="button" className="mgmt-btn mgmt-btn-primary" onClick={() => setActiveView('dashboard')}>
+                  ← Übersicht
                 </button>
               )}
 
-              <button
-                type="button"
-                className="logout-btn"
-                onClick={onLogout}
-                style={{ padding: '0.58rem 0.95rem', backgroundColor: 'transparent', color: '#9ca3af', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '0.84rem' }}
-              >
+              <button type="button" className="mgmt-btn mgmt-btn-danger" onClick={onLogout}>
                 Logout
               </button>
             </div>
@@ -533,41 +576,40 @@ function ManagementWorkspaceGuard({
           {/* 2-Flügel-Schnellnavigation */}
           <nav aria-label="Bereiche im Managercockpit" className="mgmt-nav">
             <button type="button" className={`mgmt-nav-btn ${activeView === 'dashboard' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('dashboard')}>
-              🏠 Übersicht
+              Übersicht
             </button>
-            <span style={{ color: '#4b5563', fontSize: '0.78rem', padding: '0 0.2rem' }}>| Flügel A:</span>
+            <span className="mgmt-nav-sep">| Flügel A</span>
             <button type="button" className={`mgmt-nav-btn ${activeView === 'tasks' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('tasks')}>
-              📋 Aufgaben ({kpis.openTasks})
+              Aufgaben ({kpis.openTasks})
             </button>
             <button type="button" className={`mgmt-nav-btn ${activeView === 'finance' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('finance')}>
-              💰 Buchhaltung &amp; ZUGFeRD
+              Buchhaltung &amp; ZUGFeRD
             </button>
             <button type="button" className={`mgmt-nav-btn ${activeView === 'crm' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('crm')}>
-              🎯 CRM &amp; Pipeline ({kpis.activeLeads})
+              CRM &amp; Pipeline ({kpis.activeLeads})
             </button>
             {isHqWorkspace && (
               <button type="button" className={`mgmt-nav-btn ${activeView === 'saas' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('saas')}>
-                🏢 SaaS &amp; Slots {kpis.openSlotAndAddons > 0 ? `(${kpis.openSlotAndAddons})` : ''}
+                SaaS &amp; Slots{kpis.openSlotAndAddons > 0 ? ` (${kpis.openSlotAndAddons})` : ''}
               </button>
             )}
             {isHqWorkspace && (
               <button type="button" className={`mgmt-nav-btn ${activeView === 'legal' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('legal')}>
-                ⚖️ Recht &amp; Auto-Info
+                Recht &amp; Auto-Info
               </button>
             )}
             <button type="button" className={`mgmt-nav-btn ${activeView === 'chat' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('chat')}>
-              💬 Team-Chat
+              Team-Chat
             </button>
             {isHqWorkspace && (
               <>
-                <span style={{ color: '#4b5563', fontSize: '0.78rem', padding: '0 0.2rem', marginLeft: 'auto' }}>Flügel B:</span>
+                <span className="mgmt-nav-sep" style={{ marginLeft: 'auto' }}>Flügel B</span>
                 <button
                   type="button"
-                  className={`mgmt-nav-btn ${activeView === 'tech' ? 'mgmt-nav-active' : ''}`}
-                  style={{ color: kpis.openTechAlerts > 0 ? '#fda4af' : '#6ee7b7' }}
+                  className={`mgmt-nav-btn ${kpis.openTechAlerts > 0 ? 'mgmt-nav-alert' : ''} ${activeView === 'tech' ? 'mgmt-nav-active' : ''}`}
                   onClick={() => setActiveView('tech')}
                 >
-                  🛡️ Technik-Leitwarte {kpis.openTechAlerts > 0 ? `(🚨 ${kpis.openTechAlerts})` : `(${kpis.lastCheckStatus})`}
+                  Technik-Leitwarte {kpis.openTechAlerts > 0 ? `(Alarm: ${kpis.openTechAlerts})` : `(${kpis.lastCheckStatus})`}
                 </button>
               </>
             )}
@@ -575,25 +617,30 @@ function ManagementWorkspaceGuard({
 
           <main id="hauptinhalt" tabIndex={-1} style={{ outline: 'none' }}>
             {activeView === 'dashboard' && (
-              <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.9rem' }}>
+              <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.85rem' }}>
                 <section aria-label="Flügel A – Operativ und Kaufmännisch">
-                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.85rem' }}>
-                    Flügel A • Operativ, Kaufmännisch, Vertrieb &amp; Team
+                  <div className="mgmt-section-label">
+                    Flügel A · Operativ, Kaufmännisch, Vertrieb &amp; Team
                   </div>
                   <div className="mgmt-grid-a">
                     <div
                       role="button"
                       tabIndex={0}
                       aria-label="Aufgaben und Wiedervorlagen öffnen"
-                      className="hover-scale mgmt-card"
-                      style={{ background: 'linear-gradient(135deg, #e11d48 0%, #ea580c 100%)' }}
+                      className={`hover-scale mgmt-card ${kpis.overdueTasks > 0 ? 'mgmt-card-alert' : ''}`}
                       onClick={() => setActiveView('tasks')}
                       onKeyDown={(e) => handleCardKeyDown(e, 'tasks')}
                     >
-                      <h2 style={{ margin: 0, fontSize: '1.28rem' }}>📋 Aufgaben &amp; Fristen</h2>
+                      <h2 className="mgmt-card-title">Aufgaben &amp; Fristen</h2>
                       <div className="mgmt-card-box">
-                        <div className="mgmt-row"><span>Offen / Aktiv:</span><strong>{kpis.openTasks}</strong></div>
-                        <div className="mgmt-row" style={{ color: '#fee2e2' }}><span>Überfällig:</span><strong>{kpis.overdueTasks}</strong></div>
+                        <div className="mgmt-row">
+                          <span style={{ color: 'var(--mgmt-muted)' }}>Offen / Aktiv</span>
+                          <strong>{kpis.openTasks}</strong>
+                        </div>
+                        <div className="mgmt-row" style={{ color: kpis.overdueTasks > 0 ? 'var(--mgmt-orange)' : 'var(--mgmt-muted)' }}>
+                          <span>Überfällig</span>
+                          <strong>{kpis.overdueTasks}</strong>
+                        </div>
                       </div>
                     </div>
 
@@ -602,14 +649,19 @@ function ManagementWorkspaceGuard({
                       tabIndex={0}
                       aria-label="Buchhaltung und ZUGFeRD-Rechnungen öffnen"
                       className="hover-scale mgmt-card"
-                      style={{ background: 'linear-gradient(135deg, #4338ca 0%, #9333ea 100%)' }}
                       onClick={() => setActiveView('finance')}
                       onKeyDown={(e) => handleCardKeyDown(e, 'finance')}
                     >
-                      <h2 style={{ margin: 0, fontSize: '1.28rem' }}>💰 Buchhaltung &amp; ZUGFeRD</h2>
+                      <h2 className="mgmt-card-title">Buchhaltung &amp; ZUGFeRD</h2>
                       <div className="mgmt-card-box">
-                        <div className="mgmt-row"><span>Bezahlt (Ist):</span><strong>{fmtEur(kpis.paidRevenueEur)} €</strong></div>
-                        <div className="mgmt-row" style={{ color: '#fef08a' }}><span>Offene Posten:</span><strong>{fmtEur(kpis.openReceivablesEur)} €</strong></div>
+                        <div className="mgmt-row">
+                          <span style={{ color: 'var(--mgmt-muted)' }}>Bezahlt (Ist)</span>
+                          <strong>{fmtEur(kpis.paidRevenueEur)} €</strong>
+                        </div>
+                        <div className="mgmt-row" style={{ color: kpis.openReceivablesEur > 0 ? 'var(--mgmt-orange)' : 'var(--mgmt-muted)' }}>
+                          <span>Offene Posten</span>
+                          <strong>{fmtEur(kpis.openReceivablesEur)} €</strong>
+                        </div>
                       </div>
                     </div>
 
@@ -618,14 +670,19 @@ function ManagementWorkspaceGuard({
                       tabIndex={0}
                       aria-label="CRM, Sales-Pipeline und Fördercockpit-Übergabe öffnen"
                       className="hover-scale mgmt-card"
-                      style={{ background: 'linear-gradient(135deg, #0e7490 0%, #0284c7 100%)' }}
                       onClick={() => setActiveView('crm')}
                       onKeyDown={(e) => handleCardKeyDown(e, 'crm')}
                     >
-                      <h2 style={{ margin: 0, fontSize: '1.28rem' }}>🎯 CRM &amp; Sales-Pipeline</h2>
+                      <h2 className="mgmt-card-title">CRM &amp; Sales-Pipeline</h2>
                       <div className="mgmt-card-box">
-                        <div className="mgmt-row"><span>Aktive Leads:</span><strong>{kpis.activeLeads} ({kpis.pipelineEur.toLocaleString('de-DE')} €)</strong></div>
-                        <div className="mgmt-row" style={{ color: '#bae6fd' }}><span>Ans Fördercockpit:</span><strong>{kpis.handedOffFoerder}</strong></div>
+                        <div className="mgmt-row">
+                          <span style={{ color: 'var(--mgmt-muted)' }}>Aktive Leads</span>
+                          <strong>{kpis.activeLeads} ({kpis.pipelineEur.toLocaleString('de-DE')} €)</strong>
+                        </div>
+                        <div className="mgmt-row">
+                          <span style={{ color: 'var(--mgmt-muted)' }}>Ans Fördercockpit</span>
+                          <strong style={{ color: 'var(--mgmt-blue)' }}>{kpis.handedOffFoerder}</strong>
+                        </div>
                       </div>
                     </div>
 
@@ -634,15 +691,20 @@ function ManagementWorkspaceGuard({
                         role="button"
                         tabIndex={0}
                         aria-label="SaaS-Mandanten, Firmen-Slots und Zusatzpakete öffnen"
-                        className="hover-scale mgmt-card"
-                        style={{ background: 'linear-gradient(135deg, #b45309 0%, #d97706 100%)' }}
+                        className={`hover-scale mgmt-card ${kpis.openSlotAndAddons > 0 ? 'mgmt-card-alert' : ''}`}
                         onClick={() => setActiveView('saas')}
                         onKeyDown={(e) => handleCardKeyDown(e, 'saas')}
                       >
-                        <h2 style={{ margin: 0, fontSize: '1.28rem' }}>🏢 SaaS, Slots &amp; Addons</h2>
+                        <h2 className="mgmt-card-title">SaaS, Slots &amp; Addons</h2>
                         <div className="mgmt-card-box">
-                          <div className="mgmt-row"><span>Aktive SaaS-Mandanten:</span><strong>{kpis.activeSaasTenants}</strong></div>
-                          <div className="mgmt-row" style={{ color: '#fef3c7' }}><span>Offene Tickets / Addons:</span><strong>{kpis.openSlotAndAddons}</strong></div>
+                          <div className="mgmt-row">
+                            <span style={{ color: 'var(--mgmt-muted)' }}>Aktive SaaS-Mandanten</span>
+                            <strong>{kpis.activeSaasTenants}</strong>
+                          </div>
+                          <div className="mgmt-row" style={{ color: kpis.openSlotAndAddons > 0 ? 'var(--mgmt-orange)' : 'var(--mgmt-muted)' }}>
+                            <span>Offene Tickets / Addons</span>
+                            <strong>{kpis.openSlotAndAddons}</strong>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -652,14 +714,19 @@ function ManagementWorkspaceGuard({
                       tabIndex={0}
                       aria-label="Internen Team-Chat öffnen"
                       className="hover-scale mgmt-card"
-                      style={{ background: 'linear-gradient(135deg, #9333ea 0%, #db2777 100%)' }}
                       onClick={() => setActiveView('chat')}
                       onKeyDown={(e) => handleCardKeyDown(e, 'chat')}
                     >
-                      <h2 style={{ margin: 0, fontSize: '1.28rem' }}>💬 Interner Team-Chat</h2>
+                      <h2 className="mgmt-card-title">Interner Team-Chat</h2>
                       <div className="mgmt-card-box">
-                        <div className="mgmt-row"><span>Nachrichten im Workspace:</span><strong>{kpis.totalChatMessages}</strong></div>
-                        <div className="mgmt-row" style={{ color: '#fbcfe8' }}><span>Letzte 24 Stunden:</span><strong>{kpis.recentChatMessages}</strong></div>
+                        <div className="mgmt-row">
+                          <span style={{ color: 'var(--mgmt-muted)' }}>Nachrichten im Workspace</span>
+                          <strong>{kpis.totalChatMessages}</strong>
+                        </div>
+                        <div className="mgmt-row">
+                          <span style={{ color: 'var(--mgmt-muted)' }}>Letzte 24 Stunden</span>
+                          <strong style={{ color: 'var(--mgmt-blue)' }}>{kpis.recentChatMessages}</strong>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -667,24 +734,23 @@ function ManagementWorkspaceGuard({
 
                 {isHqWorkspace && (
                   <section aria-label="Flügel B – Technische Leitwarte">
-                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#6ee7b7', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.85rem' }}>
-                      Flügel B • Technische Leitwarte, 6-Säulen-Diagnose &amp; Organ-Überwachung (HQ-Exklusiv)
+                    <div className="mgmt-section-label">
+                      Flügel B · Technische Leitwarte, 7-Säulen-Diagnose &amp; Organ-Überwachung (HQ-Exklusiv)
                     </div>
                     <div
                       role="button"
                       tabIndex={0}
                       aria-label="Flügel B Technische Leitwarte öffnen"
-                      className="hover-scale mgmt-card"
-                      style={{ background: 'linear-gradient(135deg, #065f46 0%, #0f766e 100%)' }}
+                      className={`hover-scale mgmt-card ${kpis.openTechAlerts > 0 ? 'mgmt-card-alert' : ''}`}
                       onClick={() => setActiveView('tech')}
                       onKeyDown={(e) => handleCardKeyDown(e, 'tech')}
                     >
                       <div className="mgmt-row" style={{ flexWrap: 'wrap' }}>
-                        <h2 style={{ margin: 0, fontSize: '1.28rem' }}>
-                          🛡️ Flügel B: Technische Leitwarte &amp; Actor-Audit
+                        <h2 className="mgmt-card-title">
+                          Flügel B: Technische Leitwarte &amp; Actor-Audit
                         </h2>
-                        <span style={{ fontSize: '0.82rem', fontFamily: 'monospace', padding: '0.25rem 0.65rem', borderRadius: '99px', background: 'rgba(0,0,0,0.3)' }}>
-                          Status: {kpis.lastCheckStatus} ({kpis.lastCheckRatio}) • Offene Tech-Alarme: {kpis.openTechAlerts}
+                        <span className={`mgmt-badge ${kpis.openTechAlerts > 0 ? 'mgmt-badge-alert' : ''}`}>
+                          Status: {kpis.lastCheckStatus} ({kpis.lastCheckRatio}) · Offene Tech-Alarme: {kpis.openTechAlerts}
                         </span>
                       </div>
                     </div>
