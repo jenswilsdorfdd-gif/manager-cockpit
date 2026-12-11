@@ -1,3 +1,6 @@
+// src/components/FinanceAndBillingCenter.tsx
+// SONAR Buchhaltung, Angebote, ZUGFeRD-Rechnungen & Prüfbelege im Papier-Weiß- / Schiefer-Dark- & 3-Farben-Design (0 Emojis)
+
 import { useState, useEffect, useCallback, useMemo, type FormEvent } from 'react';
 import { supabase } from '../supabase';
 import { HQ_WORKSPACE_ID, useManagement } from '../lib/managementContext';
@@ -122,21 +125,33 @@ const ORGAN_LABELS: Record<string, string> = {
 };
 
 const finStyles = `
-  .fb-wrap { padding: 2rem; background: #111827; border-radius: 16px; min-height: 74vh; color: #f9fafb; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); border-top: 4px solid #6366f1; }
-  .fb-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; }
-  .fb-tabs { display: flex; gap: 0.55rem; flex-wrap: wrap; margin: 1.25rem 0; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.85rem; }
-  .fb-tab { padding: 0.55rem 1.05rem; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; background: rgba(31,41,55,0.65); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); }
-  .fb-tab-active { background: #4f46e5; color: #ffffff; border-color: #818cf8; }
-  .fb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.85rem; margin-bottom: 1.3rem; }
-  .fb-kpi { padding: 0.95rem 1.1rem; border-radius: 12px; background: rgba(31,41,55,0.6); border: 1px solid rgba(255,255,255,0.08); }
+  .fb-wrap { padding: 1.75rem; background: var(--mgmt-surface, #FDFCF9); border: 1px solid var(--mgmt-border, #D6DCE5); border-top: 4px solid var(--mgmt-blue, #0F3D6E); border-radius: 14px; min-height: 74vh; color: var(--mgmt-text, #121722); box-shadow: var(--mgmt-shadow, 0 2px 10px rgba(18,23,34,0.06)); }
+  .fb-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.8rem; }
+  .fb-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1.2rem 0; border-bottom: 1px solid var(--mgmt-border, #D6DCE5); padding-bottom: 0.85rem; align-items: center; }
+  .fb-tab { padding: 0.52rem 1rem; border-radius: 8px; font-weight: 700; font-size: 0.84rem; cursor: pointer; background: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-muted, #475569); border: 1px solid var(--mgmt-border, #D6DCE5); transition: all 0.16s ease; }
+  .fb-tab:hover { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .fb-tab-active { background: var(--mgmt-blue, #0F3D6E); color: #FDFCF9; border-color: var(--mgmt-blue, #0F3D6E); }
+  .fb-tab-active:hover { background: #0B2E54; color: #FDFCF9; border-color: #0B2E54; }
+  .fb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.85rem; margin-bottom: 1.25rem; }
+  .fb-kpi { padding: 0.95rem 1.05rem; border-radius: 12px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); }
+  .fb-kpi-alert { border-color: rgba(194,65,12,0.4); background: var(--mgmt-orange-soft, #FFF7ED); }
   .fb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.8rem; }
-  .fb-in { width: 100%; padding: 0.6rem 0.8rem; border-radius: 8px; background: #0b0f19; color: #f9fafb; border: 1px solid rgba(255,255,255,0.16); font-size: 0.86rem; box-sizing: border-box; }
-  .fb-lbl { display: block; font-size: 0.75rem; color: #cbd5e1; margin-bottom: 0.25rem; font-weight: 600; }
-  .fb-btn { padding: 0.55rem 0.95rem; border-radius: 8px; font-weight: 600; font-size: 0.84rem; cursor: pointer; border: 1px solid rgba(255,255,255,0.14); background: #1f2937; color: #e5e7eb; }
-  .fb-btn-pri { background: #4f46e5; color: #fff; border: none; font-weight: 700; }
-  .fb-chip { padding: 0.32rem 0.65rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; background: #111827; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14); text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; }
-  .fb-row { padding: 1.05rem 1.2rem; border-radius: 12px; background: #1f2937; border: 1px solid rgba(255,255,255,0.07); display: flex; flex-direction: column; gap: 0.55rem; }
-  .fb-in:focus-visible, .fb-btn:focus-visible, .fb-chip:focus-visible, .fb-tab:focus-visible { outline: 2px solid #00E5FF !important; outline-offset: 2px !important; }
+  .fb-in { width: 100%; padding: 0.58rem 0.8rem; border-radius: 8px; background: var(--mgmt-bg, #F4F3EE); color: var(--mgmt-text, #121722); border: 1px solid var(--mgmt-border, #D6DCE5); font-size: 0.86rem; box-sizing: border-box; }
+  .fb-lbl { display: block; font-size: 0.75rem; color: var(--mgmt-muted, #475569); margin-bottom: 0.25rem; font-weight: 600; }
+  .fb-btn { padding: 0.52rem 0.92rem; border-radius: 8px; font-weight: 600; font-size: 0.84rem; cursor: pointer; border: 1px solid var(--mgmt-border, #D6DCE5); background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease; }
+  .fb-btn:hover { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .fb-btn-pri { background: var(--mgmt-blue, #0F3D6E); color: #FDFCF9; border-color: var(--mgmt-blue, #0F3D6E); font-weight: 700; }
+  .fb-btn-pri:hover { background: #0B2E54; border-color: #0B2E54; color: #FDFCF9; }
+  .fb-chip { padding: 0.3rem 0.65rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; background: var(--mgmt-surface, #FDFCF9); color: var(--mgmt-text, #121722); border: 1px solid var(--mgmt-border, #D6DCE5); text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; transition: all 0.14s ease; }
+  .fb-chip:hover { background: var(--mgmt-blue-soft, #EBF4FC); border-color: var(--mgmt-blue, #0F3D6E); color: var(--mgmt-blue, #0F3D6E); }
+  .fb-chip-pri { background: var(--mgmt-blue-soft, #EBF4FC); color: var(--mgmt-blue, #0F3D6E); border-color: var(--mgmt-blue, #0F3D6E); font-weight: 700; }
+  .fb-chip-alert { color: var(--mgmt-orange, #C2410C); border-color: rgba(194,65,12,0.4); }
+  .fb-chip-alert:hover { background: var(--mgmt-orange-soft, #FFF7ED); border-color: var(--mgmt-orange, #C2410C); color: var(--mgmt-orange, #C2410C); }
+  .fb-panel { margin-bottom: 1.3rem; padding: 1.2rem 1.3rem; border-radius: 12px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); border-top: 3px solid var(--mgmt-blue, #0F3D6E); display: grid; gap: 0.85rem; }
+  .fb-row { padding: 1.05rem 1.2rem; border-radius: 12px; background: var(--mgmt-bg, #F4F3EE); border: 1px solid var(--mgmt-border, #D6DCE5); display: flex; flex-direction: column; gap: 0.55rem; }
+  .fb-badge { padding: 0.16rem 0.55rem; border-radius: 6px; font-size: 0.74rem; font-weight: 700; background: var(--mgmt-blue-soft, #EBF4FC); color: var(--mgmt-blue, #0F3D6E); border: 1px solid var(--mgmt-border, #D6DCE5); }
+  .fb-badge-alert { background: var(--mgmt-orange-soft, #FFF7ED); color: var(--mgmt-orange, #C2410C); border-color: rgba(194,65,12,0.4); }
+  .fb-in:focus-visible, .fb-btn:focus-visible, .fb-chip:focus-visible, .fb-tab:focus-visible { outline: 2px solid var(--mgmt-focus, #0F3D6E) !important; outline-offset: 2px !important; }
 `;
 
 function escapeXml(val: string | null | undefined): string {
@@ -174,19 +189,7 @@ function buildEpcGiroCodePayload(doc: SonarBillingDocument, profile: WorkspaceBi
     .trim()
     .slice(0, 140);
 
-  return [
-    'BCD',
-    '002',
-    '1',
-    'SCT',
-    bic,
-    beneficiary,
-    cleanIban,
-    amountStr,
-    '',
-    remitRef,
-    '',
-  ].join('\n');
+  return ['BCD', '002', '1', 'SCT', bic, beneficiary, cleanIban, amountStr, '', remitRef, ''].join('\n');
 }
 
 function buildZugferdEn16931Xml(
@@ -351,6 +354,12 @@ function parseEuroNumber(raw: string): number {
   return Number(cleaned) || 0;
 }
 
+function getErrMsg(err: unknown, fallback: string): string {
+  return err && typeof err === 'object' && 'message' in err
+    ? String((err as { message?: unknown }).message || fallback)
+    : fallback;
+}
+
 export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChanged?: () => void }) {
   const { activeWorkspaceId, activeWorkspace, isHqWorkspace, actorId, actorEmail, actorName } =
     useManagement();
@@ -499,8 +508,8 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
         bank_bic: prof?.bank_bic || '',
         default_payment_days: Number(prof?.default_payment_days || 14),
       });
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Finanz- und Rechnungsdaten konnten nicht geladen werden.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Finanz- und Rechnungsdaten konnten nicht geladen werden.'));
     } finally {
       setLoading(false);
     }
@@ -539,11 +548,11 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
         { onConflict: 'workspace_id' }
       );
       if (error) throw error;
-      setFeedbackMsg('✓ Rechnungssteller- & Dauerauftrags-Bankdaten gespeichert.');
+      setFeedbackMsg('Rechnungssteller- & Dauerauftrags-Bankdaten gespeichert.');
       setShowProfilePanel(false);
       await loadFinanceData();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Bankprofil konnte nicht gespeichert werden.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Bankprofil konnte nicht gespeichert werden.'));
     } finally {
       setSaving(false);
     }
@@ -575,7 +584,7 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
       } else {
         setFeedbackMsg(
           count > 0
-            ? `✓ Monatslauf ${billingPeriod} erstellt: ${count} ZUGFeRD-Rechnung(en) inkl. ${addons} Zusatzpaket(en) (${formatEur(
+            ? `Monatslauf ${billingPeriod} erstellt: ${count} ZUGFeRD-Rechnung(en) inkl. ${addons} Zusatzpaket(en) (${formatEur(
                 gross
               )} € brutto).`
             : `Keine neuen offenen Tarife oder Zusatzpakete für ${billingPeriod} abzurechnen.`
@@ -583,8 +592,8 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
         await loadFinanceData();
         onDataChanged?.();
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Monatsrechnungslauf fehlgeschlagen.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Monatsrechnungslauf fehlgeschlagen.'));
     } finally {
       setRunningMonthlyBilling(false);
     }
@@ -688,7 +697,7 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
       if (error) throw error;
 
       setFeedbackMsg(
-        `✓ Bankabgleich abgeschlossen: ${Number(data?.reconciled_count || 0)} Rechnung(en) als bezahlt verbucht (${Number(
+        `Bankabgleich abgeschlossen: ${Number(data?.reconciled_count || 0)} Rechnung(en) als bezahlt verbucht (${Number(
           data?.skipped_duplicates || 0
         )} Dubletten übersprungen).`
       );
@@ -697,8 +706,8 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
       setCsvCandidates([]);
       await loadFinanceData();
       onDataChanged?.();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'CSV-Bankabgleich fehlgeschlagen.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'CSV-Bankabgleich fehlgeschlagen.'));
     } finally {
       setReconcilingCsv(false);
     }
@@ -751,11 +760,11 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
       if (error) throw error;
 
       setEditingReviewId(null);
-      setFeedbackMsg(`✓ Prüfbeleg (${formatEur(amtToUse)} € • ${catToUse}) in Buchhaltung übernommen.`);
+      setFeedbackMsg(`Prüfbeleg (${formatEur(amtToUse)} € · ${catToUse}) in Buchhaltung übernommen.`);
       await loadFinanceData();
       onDataChanged?.();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Übernahme des Prüfbelegs fehlgeschlagen.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Übernahme des Prüfbelegs fehlgeschlagen.'));
     } finally {
       setReviewBusyId(null);
     }
@@ -789,13 +798,13 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
       setReviewReasonDraft('');
       setFeedbackMsg(
         data?.reopened_in_cockpit
-          ? '✕ Prüfbeleg als strittig markiert & Original-Mail im SONAR Cockpit für War-Room wieder geöffnet.'
-          : '✕ Prüfbeleg als strittig / abgelehnt storniert (0 Buchungsabfluss).'
+          ? 'Prüfbeleg als strittig markiert & Original-Mail im SONAR Cockpit für War-Room wieder geöffnet.'
+          : 'Prüfbeleg als strittig / abgelehnt storniert (0 Buchungsabfluss).'
       );
       await loadFinanceData();
       onDataChanged?.();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Ablehnung des Prüfbelegs fehlgeschlagen.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Ablehnung des Prüfbelegs fehlgeschlagen.'));
     } finally {
       setReviewBusyId(null);
     }
@@ -905,12 +914,12 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
       );
       setShowDocForm(false);
       setFeedbackMsg(
-        `✓ ${docCategory === 'angebot' ? 'Angebot' : 'Rechnung'} ${payload.rechnungs_nummer} erfolgreich gespeichert.`
+        `${docCategory === 'angebot' ? 'Angebot' : 'Rechnung'} ${payload.rechnungs_nummer} erfolgreich gespeichert.`
       );
       await loadFinanceData();
       onDataChanged?.();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Beleg konnte nicht gespeichert werden.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Beleg konnte nicht gespeichert werden.'));
     } finally {
       setSaving(false);
     }
@@ -968,12 +977,12 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
         `Rechnung ${doc.rechnungs_nummer} (${doc.kunde_name}) als bezahlt verbucht`
       );
       setFeedbackMsg(
-        `✓ Rechnung ${doc.rechnungs_nummer} als bezahlt markiert und im Cashflow-Journal verbucht.`
+        `Rechnung ${doc.rechnungs_nummer} als bezahlt markiert und im Cashflow-Journal verbucht.`
       );
       await loadFinanceData();
       onDataChanged?.();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Zahlungsverbuchung fehlgeschlagen.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Zahlungsverbuchung fehlgeschlagen.'));
     }
   };
 
@@ -1021,11 +1030,11 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
         data?.id || null,
         `Angebot ${offer.rechnungs_nummer} in Rechnung ${newInvNr} umgewandelt`
       );
-      setFeedbackMsg(`✓ Angebot ${offer.rechnungs_nummer} wurde als Rechnung ${newInvNr} angelegt.`);
+      setFeedbackMsg(`Angebot ${offer.rechnungs_nummer} wurde als Rechnung ${newInvNr} angelegt.`);
       await loadFinanceData();
       onDataChanged?.();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Umwandlung in Rechnung fehlgeschlagen.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Umwandlung in Rechnung fehlgeschlagen.'));
     }
   };
 
@@ -1048,15 +1057,15 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
     const rowsHtml = (Array.isArray(doc.positionen) ? doc.positionen : [])
       .map(
         (it, i) => `<tr>
-          <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${i + 1}</td>
-          <td style="padding:8px;border-bottom:1px solid #e5e7eb;"><strong>${escapeXml(
+          <td style="padding:8px;border-bottom:1px solid #D6DCE5;">${i + 1}</td>
+          <td style="padding:8px;border-bottom:1px solid #D6DCE5;"><strong>${escapeXml(
             it.bezeichnung
-          )}</strong><br/><small style="color:#4b5563">${escapeXml(it.details)}</small></td>
-          <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${it.menge}</td>
-          <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${formatEur(
+          )}</strong><br/><small style="color:#475569">${escapeXml(it.details)}</small></td>
+          <td style="padding:8px;border-bottom:1px solid #D6DCE5;text-align:right;">${it.menge}</td>
+          <td style="padding:8px;border-bottom:1px solid #D6DCE5;text-align:right;">${formatEur(
             Number(it.einzelpreis)
           )} €</td>
-          <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${formatEur(
+          <td style="padding:8px;border-bottom:1px solid #D6DCE5;text-align:right;">${formatEur(
             Number(it.menge) * Number(it.einzelpreis)
           )} €</td>
         </tr>`
@@ -1066,24 +1075,24 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
     const epcPayload = buildEpcGiroCodePayload(doc, billingProfile);
     const bankBoxHtml =
       billingProfile?.bank_iban || doc.dauerauftrag_referenz
-        ? `<div style="margin-top:20px;padding:12px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;font-size:12.5px;">
+        ? `<div style="margin-top:20px;padding:12px 14px;border:1px solid #D6DCE5;border-radius:8px;background:#EBF4FC;font-size:12.5px;">
             <strong>Überweisung / Dauerauftrag (ohne Stripe):</strong><br/>
             Empfänger: <strong>${escapeXml(billingProfile?.bank_account_holder || billingProfile?.seller_name || activeWorkspace?.name || 'SONAR HQ')}</strong>
-            ${billingProfile?.bank_iban ? ` • IBAN: <code>${escapeXml(billingProfile.bank_iban)}</code>` : ''}
-            ${billingProfile?.bank_bic ? ` • BIC: <code>${escapeXml(billingProfile.bank_bic)}</code>` : ''}<br/>
+            ${billingProfile?.bank_iban ? ` · IBAN: <code>${escapeXml(billingProfile.bank_iban)}</code>` : ''}
+            ${billingProfile?.bank_bic ? ` · BIC: <code>${escapeXml(billingProfile.bank_bic)}</code>` : ''}<br/>
             Verwendungszweck / Dauerauftrags-Referenz: <strong>${escapeXml(doc.dauerauftrag_referenz || doc.rechnungs_nummer)}</strong>
-            ${epcPayload ? `<details style="margin-top:6px;"><summary style="cursor:pointer;color:#0284c7;">EPC-GiroCode-Daten anzeigen</summary><pre style="margin:4px 0 0 0;font-size:11px;background:#fff;padding:6px;border-radius:4px;">${escapeXml(epcPayload)}</pre></details>` : ''}
+            ${epcPayload ? `<details style="margin-top:6px;"><summary style="cursor:pointer;color:#0F3D6E;">EPC-GiroCode-Daten anzeigen</summary><pre style="margin:4px 0 0 0;font-size:11px;background:#FDFCF9;padding:6px;border-radius:4px;">${escapeXml(epcPayload)}</pre></details>` : ''}
           </div>`
         : '';
 
     const titleLabel = doc.doc_category === 'angebot' ? 'ANGEBOT' : 'RECHNUNG';
     win.document.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"/><title>${escapeXml(
       doc.rechnungs_nummer
-    )}</title></head><body style="font-family:system-ui,sans-serif;padding:40px;color:#111827;max-width:780px;margin:0 auto;">
-      <div style="display:flex;justify-content:space-between;border-bottom:2px solid #1e293b;padding-bottom:16px;margin-bottom:24px;">
-        <div><h1 style="margin:0;font-size:22px;color:#1e293b;">${titleLabel} ${escapeXml(
+    )}</title></head><body style="font-family:system-ui,sans-serif;padding:40px;color:#121722;background:#FDFCF9;max-width:780px;margin:0 auto;">
+      <div style="display:flex;justify-content:space-between;border-bottom:2px solid #0F3D6E;padding-bottom:16px;margin-bottom:24px;">
+        <div><h1 style="margin:0;font-size:22px;color:#0F3D6E;">${titleLabel} ${escapeXml(
           doc.rechnungs_nummer
-        )}</h1><div style="font-size:12px;color:#64748b;margin-top:4px;">${escapeXml(
+        )}</h1><div style="font-size:12px;color:#475569;margin-top:4px;">${escapeXml(
           billingProfile?.seller_name || activeWorkspace?.name || 'SONAR HQ'
         )}</div></div>
         <div style="text-align:right;font-size:13px;">Datum: <strong>${new Date(
@@ -1094,13 +1103,13 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
             : ''
         }</div>
       </div>
-      <div style="white-space:pre-line;font-size:14px;margin-bottom:28px;background:#f8fafc;padding:14px;border-radius:8px;"><strong>Empfänger:</strong>
+      <div style="white-space:pre-line;font-size:14px;margin-bottom:28px;background:#F4F3EE;padding:14px;border-radius:8px;border:1px solid #D6DCE5;"><strong>Empfänger:</strong>
 ${escapeXml(
         doc.kunde_adresse || doc.kunde_name
       )}${doc.kunde_ust_id ? `
 USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
       <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:24px;">
-        <thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Pos.</th><th style="padding:8px;">Leistung</th><th style="padding:8px;text-align:right;">Menge</th><th style="padding:8px;text-align:right;">Einzel</th><th style="padding:8px;text-align:right;">Gesamt</th></tr></thead>
+        <thead><tr style="background:#EBF4FC;color:#0F3D6E;text-align:left;"><th style="padding:8px;">Pos.</th><th style="padding:8px;">Leistung</th><th style="padding:8px;text-align:right;">Menge</th><th style="padding:8px;text-align:right;">Einzel</th><th style="padding:8px;text-align:right;">Gesamt</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
       </table>
       <div style="margin-left:auto;max-width:280px;font-size:14px;">
@@ -1110,7 +1119,7 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
         <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>USt. (${
           doc.steuer_satz
         }%):</span><span>${formatEur(Number(doc.steuer_betrag))} €</span></div>
-        <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:2px solid #111827;font-weight:800;font-size:16px;"><span>Zahlbetrag:</span><span>${formatEur(
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:2px solid #0F3D6E;font-weight:800;font-size:16px;"><span>Zahlbetrag:</span><span>${formatEur(
           Number(doc.zahlbetrag)
         )} €</span></div>
       </div>
@@ -1200,8 +1209,8 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
       resetTxForm();
       await loadFinanceData();
       onDataChanged?.();
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Buchung konnte nicht gespeichert werden.');
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Buchung konnte nicht gespeichert werden.'));
     } finally {
       setSaving(false);
     }
@@ -1342,23 +1351,23 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
 
       <div className="fb-between">
         <div>
-          <h2 style={{ margin: 0, color: '#818cf8', fontSize: '1.7rem' }}>
-            💰 SONAR Buchhaltung, Angebote &amp; ZUGFeRD-Rechnungen
+          <h2 style={{ margin: 0, color: 'var(--mgmt-blue, #0F3D6E)', fontSize: '1.5rem', fontWeight: 700 }}>
+            SONAR Buchhaltung, Angebote &amp; ZUGFeRD-Rechnungen
           </h2>
-          <span style={{ fontSize: '0.8rem', color: '#9ca3af', fontFamily: 'monospace' }}>
-            Workspace: {activeWorkspace?.name || 'SONAR HQ'} • Dauerauftrag / Überweisung (0 Stripe) • Prüfbeleg-Freigabe
+          <span style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>
+            Workspace: {activeWorkspace?.name || 'SONAR HQ'} · Dauerauftrag / Überweisung (0 Stripe) · Prüfbeleg-Freigabe
           </span>
         </div>
-        <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button type="button" className="fb-btn" onClick={loadFinanceData}>
-            ↻ Aktualisieren
+            Aktualisieren
           </button>
           <button
             type="button"
             className="fb-btn"
             onClick={() => setShowProfilePanel((prev) => !prev)}
           >
-            🏦 Bank &amp; Absender
+            Bank &amp; Absender
           </button>
           <button type="button" className="fb-btn" onClick={() => openNewDocModal('angebot')}>
             + Angebot
@@ -1369,7 +1378,6 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
           <button
             type="button"
             className="fb-btn"
-            style={{ borderColor: '#34d399', color: '#6ee7b7' }}
             onClick={() => {
               resetTxForm();
               setShowTxForm(true);
@@ -1383,24 +1391,13 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
 
       {/* STUFE 6.1c: EINKLAPPBARES RECHNUNGSSTELLER- & BANKPROFIL (OHNE STRIPE) */}
       {showProfilePanel && (
-        <form
-          onSubmit={handleSaveBillingProfile}
-          style={{
-            marginTop: '1.1rem',
-            padding: '1.15rem 1.25rem',
-            borderRadius: '12px',
-            background: '#1f2937',
-            border: '1px solid rgba(56,189,248,0.45)',
-            display: 'grid',
-            gap: '0.8rem',
-          }}
-        >
+        <form onSubmit={handleSaveBillingProfile} className="fb-panel" style={{ marginTop: '1.1rem' }}>
           <div className="fb-between">
-            <strong style={{ color: '#7dd3fc', fontSize: '0.95rem' }}>
-              🏦 Rechnungssteller &amp; Dauerauftrags-Bankverbindung (ZUGFeRD EN16931 / EPC-GiroCode – 0 Zahlungsdaten Dritter)
+            <strong style={{ color: 'var(--mgmt-blue, #0F3D6E)', fontSize: '0.94rem' }}>
+              Rechnungssteller &amp; Dauerauftrags-Bankverbindung (ZUGFeRD EN16931 / EPC-GiroCode – 0 Zahlungsdaten Dritter)
             </strong>
             <button type="button" className="fb-chip" onClick={() => setShowProfilePanel(false)}>
-              ✕ Schließen
+              Schließen
             </button>
           </div>
           <div className="fb-grid">
@@ -1475,46 +1472,46 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
       )}
 
       {/* Live-KPI-Kacheln */}
-      <div className="fb-kpis" style={{ marginTop: '1.25rem' }}>
+      <div className="fb-kpis" style={{ marginTop: '1.2rem' }}>
         <div className="fb-kpi">
-          <div style={{ fontSize: '0.74rem', color: '#9ca3af', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
             Bezahlter Umsatz (Ist)
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#4ade80', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: '1.42rem', fontWeight: 800, color: 'var(--mgmt-blue, #0F3D6E)', marginTop: '0.22rem' }}>
             {formatEur(totalPaidRevenue)} €
           </div>
         </div>
-        <div className="fb-kpi">
-          <div style={{ fontSize: '0.74rem', color: '#9ca3af', textTransform: 'uppercase' }}>
+        <div className={`fb-kpi ${totalOpenReceivables > 0 ? 'fb-kpi-alert' : ''}`}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
             Offene Forderungen
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#fbbf24', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: '1.42rem', fontWeight: 800, color: totalOpenReceivables > 0 ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-text, #121722)', marginTop: '0.22rem' }}>
             {formatEur(totalOpenReceivables)} €
           </div>
         </div>
-        <div className="fb-kpi">
-          <div style={{ fontSize: '0.74rem', color: '#9ca3af', textTransform: 'uppercase' }}>
+        <div className={`fb-kpi ${pendingReviewCount > 0 ? 'fb-kpi-alert' : ''}`}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
             Offene Prüfbelege (Mail)
           </div>
           <div
             style={{
-              fontSize: '1.45rem',
+              fontSize: '1.42rem',
               fontWeight: 800,
-              color: pendingReviewCount > 0 ? '#f59e0b' : '#9ca3af',
-              marginTop: '0.2rem',
+              color: pendingReviewCount > 0 ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-muted, #475569)',
+              marginTop: '0.22rem',
             }}
           >
             {pendingReviewCount}
           </div>
         </div>
         <div className="fb-kpi">
-          <div style={{ fontSize: '0.74rem', color: '#9ca3af', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
             Ausgaben / Netto-Ergebnis
           </div>
-          <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#f43f5e', marginTop: '0.25rem' }}>
+          <div style={{ fontSize: '1.12rem', fontWeight: 800, color: 'var(--mgmt-orange, #C2410C)', marginTop: '0.25rem' }}>
             -{formatEur(totalExpenses)} €{' '}
-            <span style={{ color: '#cbd5e1', fontSize: '0.82rem' }}>
-              (Saldo: {formatEur(totalPaidRevenue - totalExpenses)} € • Förder: {formatEur(foerderVolume)} €)
+            <span style={{ color: 'var(--mgmt-muted, #475569)', fontSize: '0.8rem', fontWeight: 600 }}>
+              (Saldo: {formatEur(totalPaidRevenue - totalExpenses)} € · Förder: {formatEur(foerderVolume)} €)
             </span>
           </div>
         </div>
@@ -1527,15 +1524,15 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
           className={`fb-tab ${subTab === 'billing' ? 'fb-tab-active' : ''}`}
           onClick={() => setSubTab('billing')}
         >
-          📄 Angebote &amp; Ausgangsrechnungen ({docs.length})
+          Angebote &amp; Ausgangsrechnungen ({docs.length})
         </button>
         <button
           type="button"
           className={`fb-tab ${subTab === 'ledger' ? 'fb-tab-active' : ''}`}
           onClick={() => setSubTab('ledger')}
         >
-          💶 Cashflow &amp; Prüfbelege ({txs.length}
-          {pendingReviewCount > 0 ? ` • ${pendingReviewCount} offen` : ''})
+          Cashflow &amp; Prüfbelege ({txs.length}
+          {pendingReviewCount > 0 ? ` · ${pendingReviewCount} offen` : ''})
         </button>
         <div style={{ display: 'inline-flex', gap: '0.4rem', alignItems: 'center', marginLeft: 'auto', flexWrap: 'wrap' }}>
           {isHqWorkspace && (
@@ -1545,14 +1542,8 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                 value={billingPeriod}
                 onChange={(e) => setBillingPeriod(e.target.value)}
                 aria-label="Abrechnungsmonat"
-                style={{
-                  padding: '0.42rem 0.65rem',
-                  borderRadius: '8px',
-                  background: '#0b0f19',
-                  color: '#f9fafb',
-                  border: '1px solid rgba(255,255,255,0.16)',
-                  fontSize: '0.8rem',
-                }}
+                className="fb-in"
+                style={{ width: 'auto', padding: '0.4rem 0.65rem', fontSize: '0.8rem' }}
               />
               <button
                 type="button"
@@ -1566,23 +1557,21 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
               <button
                 type="button"
                 disabled={runningMonthlyBilling}
-                className="fb-chip"
-                style={{ borderColor: '#818cf8', color: '#c7d2fe', fontWeight: 700 }}
+                className="fb-chip fb-chip-pri"
                 onClick={() => handleRunMonthlyBilling(false)}
                 title="Erzeugt monatliche ZUGFeRD-Rechnungen (Tarife + 3er-Zusatzpakete) mit Dauerauftrags-Referenz ohne Stripe"
               >
-                {runningMonthlyBilling ? '⏳ Erzeugt...' : '🗓 Monatslauf (ZUGFeRD)'}
+                {runningMonthlyBilling ? 'Erzeugt...' : 'Monatslauf (ZUGFeRD)'}
               </button>
             </>
           )}
           <button
             type="button"
             className="fb-chip"
-            style={{ borderColor: '#34d399', color: '#6ee7b7' }}
             onClick={() => setShowCsvModal((prev) => !prev)}
             title="Kontoauszugs-CSV einfügen & Dauerauftrags-Zahlungen automatisch abgleichen"
           >
-            🏦 Bank-CSV-Abgleich
+            Bank-CSV-Abgleich
           </button>
           {txs.length > 0 && (
             <button
@@ -1591,7 +1580,7 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
               onClick={handleExportCsv}
               title="Buchungsjournal als CSV für Steuerberater / EÜR exportieren"
             >
-              ⬇ CSV-Export (Steuer)
+              CSV-Export (Steuer)
             </button>
           )}
         </div>
@@ -1599,23 +1588,13 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
 
       {/* STUFE 6.1c: CSV-BANKABGLEICH FÜR DAUERAUFTRÄGE & ÜBERWEISUNGEN */}
       {showCsvModal && (
-        <div
-          style={{
-            marginBottom: '1.25rem',
-            padding: '1.15rem 1.25rem',
-            borderRadius: '12px',
-            background: '#1f2937',
-            border: '1px solid rgba(52,211,153,0.45)',
-            display: 'grid',
-            gap: '0.8rem',
-          }}
-        >
+        <div className="fb-panel">
           <div className="fb-between">
-            <strong style={{ color: '#6ee7b7', fontSize: '0.95rem' }}>
-              🏦 Bank-CSV-Abgleich für Daueraufträge &amp; Überweisungen (0 Stripe / 0 Zahlungsdaten)
+            <strong style={{ color: 'var(--mgmt-blue, #0F3D6E)', fontSize: '0.94rem' }}>
+              Bank-CSV-Abgleich für Daueraufträge &amp; Überweisungen (0 Stripe / 0 Zahlungsdaten)
             </strong>
             <button type="button" className="fb-chip" onClick={() => setShowCsvModal(false)}>
-              ✕ Schließen
+              Schließen
             </button>
           </div>
           <textarea
@@ -1623,11 +1602,11 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
             className="fb-in"
             value={csvRawText}
             onChange={(e) => setCsvRawText(e.target.value)}
-            placeholder={'CSV-Zeilen einfügen (z. B. Datum;Betrag;Verwendungszweck – matcht automatisch auf SONAR-KD-... oder Rechnungsnummer)...'}
+            placeholder="CSV-Zeilen einfügen (z. B. Datum;Betrag;Verwendungszweck – matcht automatisch auf SONAR-KD-... oder Rechnungsnummer)..."
           />
           <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
             <button type="button" className="fb-btn" onClick={handleAnalyzeBankCsv}>
-              🔎 Zeilen abgleichen
+              Zeilen abgleichen
             </button>
             {csvCandidates.some((c) => c.matchedDoc) && (
               <button
@@ -1638,7 +1617,7 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
               >
                 {reconcilingCsv
                   ? 'Bucht...'
-                  : `✓ ${csvCandidates.filter((c) => c.matchedDoc).length} Treffer als bezahlt buchen`}
+                  : `${csvCandidates.filter((c) => c.matchedDoc).length} Treffer als bezahlt buchen`}
               </button>
             )}
           </div>
@@ -1649,19 +1628,20 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                   key={c.rowKey}
                   className="fb-between"
                   style={{
-                    padding: '0.5rem 0.75rem',
+                    padding: '0.52rem 0.78rem',
                     borderRadius: '8px',
-                    background: '#111827',
+                    background: 'var(--mgmt-surface, #FDFCF9)',
+                    border: '1px solid var(--mgmt-border, #D6DCE5)',
                     fontSize: '0.8rem',
                   }}
                 >
                   <span>
-                    <strong>{c.bookingDate}</strong> • <strong>{formatEur(c.amount)} €</strong> •{' '}
-                    <span style={{ color: '#cbd5e1' }}>{c.purposeText.slice(0, 90)}</span>
+                    <strong>{c.bookingDate}</strong> · <strong>{formatEur(c.amount)} €</strong> ·{' '}
+                    <span style={{ color: 'var(--mgmt-muted, #475569)' }}>{c.purposeText.slice(0, 90)}</span>
                   </span>
-                  <span style={{ color: c.matchedDoc ? '#4ade80' : '#9ca3af', fontWeight: 700 }}>
+                  <span style={{ color: c.matchedDoc ? 'var(--mgmt-blue, #0F3D6E)' : 'var(--mgmt-muted, #475569)', fontWeight: 700 }}>
                     {c.matchedDoc
-                      ? `→ ${c.matchedDoc.rechnungs_nummer} (${
+                      ? `-> ${c.matchedDoc.rechnungs_nummer} (${
                           c.matchType === 'exact_ref' ? 'Ref-Treffer' : 'Betrag-Treffer'
                         })`
                       : 'Kein offener Beleg'}
@@ -1679,10 +1659,11 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
             marginBottom: '1rem',
             padding: '0.75rem 1rem',
             borderRadius: '10px',
-            background: 'rgba(16,185,129,0.16)',
-            border: '1px solid rgba(16,185,129,0.4)',
-            color: '#6ee7b7',
+            background: 'var(--mgmt-blue-soft, #EBF4FC)',
+            border: '1px solid var(--mgmt-blue, #0F3D6E)',
+            color: 'var(--mgmt-blue, #0F3D6E)',
             fontSize: '0.86rem',
+            fontWeight: 600,
           }}
         >
           {feedbackMsg}
@@ -1696,10 +1677,11 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
             marginBottom: '1rem',
             padding: '0.75rem 1rem',
             borderRadius: '10px',
-            background: 'rgba(239,68,68,0.18)',
-            border: '1px solid rgba(239,68,68,0.45)',
-            color: '#fca5a5',
+            background: 'var(--mgmt-orange-soft, #FFF7ED)',
+            border: '1px solid var(--mgmt-orange, #C2410C)',
+            color: 'var(--mgmt-orange, #C2410C)',
             fontSize: '0.86rem',
+            fontWeight: 600,
           }}
         >
           {errorMsg}
@@ -1708,24 +1690,13 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
 
       {/* FORMULAR: NEUES ANGEBOT / NEUE RECHNUNG */}
       {showDocForm && subTab === 'billing' && (
-        <form
-          onSubmit={handleSaveBillingDoc}
-          style={{
-            marginBottom: '1.5rem',
-            padding: '1.35rem',
-            borderRadius: '12px',
-            background: '#1f2937',
-            border: '1px solid rgba(129,140,248,0.5)',
-            display: 'grid',
-            gap: '0.95rem',
-          }}
-        >
+        <form onSubmit={handleSaveBillingDoc} className="fb-panel">
           <div className="fb-between">
-            <h3 style={{ margin: 0, fontSize: '1.08rem', color: '#a5b4fc' }}>
+            <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>
               {docCategory === 'angebot' ? 'Neues B2B-Angebot erstellen' : 'Neue Ausgangsrechnung erstellen'}
             </h3>
             <button type="button" className="fb-chip" onClick={() => setShowDocForm(false)}>
-              ✕ Schließen
+              Schließen
             </button>
           </div>
 
@@ -1845,7 +1816,7 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
 
           {/* Positionen */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            <strong style={{ fontSize: '0.84rem', color: '#c7d2fe' }}>Leistungspositionen</strong>
+            <strong style={{ fontSize: '0.84rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>Leistungspositionen</strong>
             {lineItems.map((item, idx) => (
               <div
                 key={item.id}
@@ -1905,11 +1876,10 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                 {lineItems.length > 1 && (
                   <button
                     type="button"
-                    className="fb-chip"
-                    style={{ color: '#fca5a5' }}
+                    className="fb-chip fb-chip-alert"
                     onClick={() => setLineItems((prev) => prev.filter((p) => p.id !== item.id))}
                   >
-                    ✕
+                    Entfernen
                   </button>
                 )}
               </div>
@@ -1930,11 +1900,11 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
             </div>
           </div>
 
-          <div className="fb-between" style={{ paddingTop: '0.6rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-            <div style={{ fontSize: '0.9rem', color: '#e2e8f0' }}>
-              Netto: <strong>{formatEur(sumFormNetto)} €</strong> • USt.:{' '}
-              <strong>{formatEur(sumFormTax)} €</strong> • Brutto:{' '}
-              <strong style={{ color: '#818cf8' }}>{formatEur(sumFormBrutto)} €</strong>
+          <div className="fb-between" style={{ paddingTop: '0.6rem', borderTop: '1px solid var(--mgmt-border, #D6DCE5)' }}>
+            <div style={{ fontSize: '0.9rem', color: 'var(--mgmt-text, #121722)' }}>
+              Netto: <strong>{formatEur(sumFormNetto)} €</strong> · USt.:{' '}
+              <strong>{formatEur(sumFormTax)} €</strong> · Brutto:{' '}
+              <strong style={{ color: 'var(--mgmt-blue, #0F3D6E)' }}>{formatEur(sumFormBrutto)} €</strong>
             </div>
             <button type="submit" disabled={saving} className="fb-btn fb-btn-pri">
               {saving ? 'Speichert...' : `${docCategory === 'angebot' ? 'Angebot' : 'Rechnung'} jetzt speichern`}
@@ -1945,24 +1915,13 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
 
       {/* FORMULAR: CASHFLOW EIN-/AUSGABE */}
       {showTxForm && subTab === 'ledger' && (
-        <form
-          onSubmit={handleSaveTx}
-          style={{
-            marginBottom: '1.5rem',
-            padding: '1.35rem',
-            borderRadius: '12px',
-            background: '#1f2937',
-            border: '1px solid rgba(52,211,153,0.45)',
-            display: 'grid',
-            gap: '0.9rem',
-          }}
-        >
+        <form onSubmit={handleSaveTx} className="fb-panel">
           <div className="fb-between">
-            <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#6ee7b7' }}>
+            <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>
               {editingTxId ? 'Buchung bearbeiten' : 'Neue Einnahme / Ausgabe erfassen'}
             </h3>
             <button type="button" className="fb-chip" onClick={resetTxForm}>
-              ✕ Schließen
+              Schließen
             </button>
           </div>
           <div className="fb-grid">
@@ -1973,8 +1932,8 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                 value={txDirection}
                 onChange={(e) => setTxDirection(e.target.value as 'income' | 'expense')}
               >
-                <option value="income">➕ Einnahme (Zufluss)</option>
-                <option value="expense">➖ Ausgabe (Abfluss / Kosten)</option>
+                <option value="income">Einnahme (Zufluss)</option>
+                <option value="expense">Ausgabe (Abfluss / Kosten)</option>
               </select>
             </div>
             <div>
@@ -2059,7 +2018,7 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
               />
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
             <button type="button" className="fb-btn" onClick={resetTxForm}>
               Abbrechen
             </button>
@@ -2084,7 +2043,7 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
           className="fb-in"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="🔍 Nummer, Kunde, Ref., Kategorie oder Text..."
+          placeholder="Nummer, Kunde, Ref., Kategorie oder Text suchen..."
         />
         {subTab === 'billing' ? (
           <>
@@ -2109,9 +2068,9 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
               }
             >
               <option value="all">Alle Prüfbelege &amp; Buchungen</option>
-              <option value="pending_review">⏳ Offene Prüfbelege (Mail)</option>
-              <option value="approved">✓ In Buchhaltung übernommen</option>
-              <option value="rejected">✕ Abgelehnt / Strittig</option>
+              <option value="pending_review">Offene Prüfbelege (Mail)</option>
+              <option value="approved">In Buchhaltung übernommen</option>
+              <option value="rejected">Abgelehnt / Strittig</option>
             </select>
             <select className="fb-in" value={txDirFilter} onChange={(e) => setTxDirFilter(e.target.value)}>
               <option value="all">Einnahmen &amp; Ausgaben</option>
@@ -2130,7 +2089,7 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
 
       {/* LISTE 1: BELEGE (SONAR_BILLING_DOCUMENTS) */}
       {loading ? (
-        <div style={{ padding: '2.5rem', textAlign: 'center', color: '#9ca3af' }}>
+        <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--mgmt-muted, #475569)' }}>
           Lade Finanz- und Rechnungsdaten...
         </div>
       ) : subTab === 'billing' ? (
@@ -2139,8 +2098,9 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
             style={{
               padding: '2.5rem',
               textAlign: 'center',
-              color: '#9ca3af',
-              background: 'rgba(31,41,55,0.4)',
+              color: 'var(--mgmt-muted, #475569)',
+              background: 'var(--mgmt-bg, #F4F3EE)',
+              border: '1px solid var(--mgmt-border, #D6DCE5)',
               borderRadius: '12px',
             }}
           >
@@ -2155,20 +2115,17 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                 <div
                   key={doc.id}
                   className="fb-row"
-                  style={{ borderLeft: `4px solid ${isOffer ? '#38bdf8' : isPaid ? '#4ade80' : '#fbbf24'}` }}
+                  style={{
+                    borderLeft: `4px solid ${
+                      isOffer || isPaid ? 'var(--mgmt-blue, #0F3D6E)' : 'var(--mgmt-orange, #C2410C)'
+                    }`,
+                  }}
                 >
                   <div className="fb-between">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                       <span
-                        style={{
-                          padding: '0.18rem 0.55rem',
-                          borderRadius: '6px',
-                          fontSize: '0.74rem',
-                          fontWeight: 800,
-                          background: isOffer ? 'rgba(56,189,248,0.18)' : 'rgba(129,140,248,0.2)',
-                          color: isOffer ? '#7dd3fc' : '#c7d2fe',
-                          fontFamily: 'monospace',
-                        }}
+                        className="fb-badge"
+                        style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
                       >
                         {doc.rechnungs_nummer}
                       </span>
@@ -2176,55 +2133,48 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                         style={{
                           fontSize: '0.8rem',
                           fontWeight: 700,
-                          color: isPaid ? '#4ade80' : '#fbbf24',
+                          color: isOffer || isPaid ? 'var(--mgmt-blue, #0F3D6E)' : 'var(--mgmt-orange, #C2410C)',
                         }}
                       >
-                        ● {isOffer ? 'Angebot' : isPaid ? 'Bezahlt' : 'Offen'}
+                        {isOffer ? 'Angebot' : isPaid ? 'Bezahlt' : 'Offen'}
                       </span>
                       {doc.dauerauftrag_referenz && (
                         <span
-                          style={{
-                            padding: '0.14rem 0.5rem',
-                            borderRadius: '6px',
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            background: 'rgba(16,185,129,0.14)',
-                            color: '#6ee7b7',
-                            fontFamily: 'monospace',
-                          }}
+                          className="fb-badge"
+                          style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.72rem' }}
                           title="Feste Dauerauftrags-Referenz für Überweisung ohne Stripe"
                         >
                           Dauerauftrag-Ref: {doc.dauerauftrag_referenz}
                         </span>
                       )}
                       {doc.gobd_locked_at && (
-                        <span style={{ fontSize: '0.72rem', color: '#94a3b8' }} title="GoBD-festgeschrieben">
-                          🔒 GoBD
+                        <span style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', fontWeight: 600 }} title="GoBD-festgeschrieben">
+                          GoBD
                         </span>
                       )}
-                      <span style={{ fontSize: '0.75rem', color: '#9ca3af', fontFamily: 'monospace' }}>
-                        {ORGAN_LABELS[doc.source_organ] || doc.source_organ} •{' '}
+                      <span style={{ fontSize: '0.75rem', color: 'var(--mgmt-muted, #475569)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+                        {ORGAN_LABELS[doc.source_organ] || doc.source_organ} ·{' '}
                         {new Date(doc.rechnungs_datum).toLocaleDateString('de-DE')}
                       </span>
                     </div>
 
-                    <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#ffffff' }}>
+                    <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--mgmt-text, #121722)' }}>
                       {formatEur(Number(doc.brutto_betrag))} €{' '}
-                      <span style={{ fontSize: '0.75rem', color: '#9ca3af', fontWeight: 500 }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--mgmt-muted, #475569)', fontWeight: 500 }}>
                         ({formatEur(Number(doc.netto_betrag))} € netto)
                       </span>
                     </div>
                   </div>
 
-                  <div style={{ fontSize: '0.94rem', fontWeight: 700 }}>
+                  <div style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--mgmt-text, #121722)' }}>
                     {doc.kunde_name}
                     {doc.kunden_nummer && (
                       <span
                         style={{
                           marginLeft: '0.5rem',
                           fontSize: '0.78rem',
-                          color: '#9ca3af',
-                          fontFamily: 'monospace',
+                          color: 'var(--mgmt-muted, #475569)',
+                          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                         }}
                       >
                         [{doc.kunden_nummer}]
@@ -2232,9 +2182,9 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                     )}
                   </div>
 
-                  <div className="fb-between" style={{ paddingTop: '0.4rem', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                    <span style={{ fontSize: '0.73rem', color: '#6b7280' }}>
-                      {doc.faellig_am ? `Fällig: ${new Date(doc.faellig_am).toLocaleDateString('de-DE')} • ` : ''}
+                  <div className="fb-between" style={{ paddingTop: '0.4rem', borderTop: '1px solid var(--mgmt-border, #D6DCE5)' }}>
+                    <span style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)' }}>
+                      {doc.faellig_am ? `Fällig: ${new Date(doc.faellig_am).toLocaleDateString('de-DE')} · ` : ''}
                       Actor: {doc.actor_email || 'System'}
                     </span>
                     <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
@@ -2244,42 +2194,38 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                           target="_blank"
                           rel="noopener noreferrer"
                           className="fb-chip"
-                          style={{ color: '#7dd3fc' }}
                         >
-                          📎 Original-PDF
+                          Original-PDF
                         </a>
                       )}
                       <button type="button" className="fb-chip" onClick={() => handleOpenPrintView(doc)}>
-                        🖨 Belegansicht
+                        Belegansicht
                       </button>
                       {!isOffer && (
                         <button
                           type="button"
                           className="fb-chip"
-                          style={{ color: '#c7d2fe' }}
                           onClick={() => handleDownloadZugferdXml(doc)}
                         >
-                          ⬇ ZUGFeRD-XML
+                          ZUGFeRD-XML
                         </button>
                       )}
                       {isOffer ? (
                         <button
                           type="button"
-                          className="fb-chip"
-                          style={{ color: '#6ee7b7', borderColor: 'rgba(16,185,129,0.4)' }}
+                          className="fb-chip fb-chip-pri"
                           onClick={() => handleConvertOfferToInvoice(doc)}
                         >
-                          → In Rechnung wandeln
+                          In Rechnung wandeln
                         </button>
                       ) : (
                         !isPaid && (
                           <button
                             type="button"
-                            className="fb-chip"
-                            style={{ color: '#86efac', borderColor: 'rgba(34,197,94,0.45)', fontWeight: 700 }}
+                            className="fb-chip fb-chip-pri"
                             onClick={() => handleMarkDocPaidAndBook(doc)}
                           >
-                            ✓ Als bezahlt buchen
+                            Als bezahlt buchen
                           </button>
                         )
                       )}
@@ -2296,8 +2242,9 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
           style={{
             padding: '2.5rem',
             textAlign: 'center',
-            color: '#9ca3af',
-            background: 'rgba(31,41,55,0.4)',
+            color: 'var(--mgmt-muted, #475569)',
+            background: 'var(--mgmt-bg, #F4F3EE)',
+            border: '1px solid var(--mgmt-border, #D6DCE5)',
             borderRadius: '12px',
           }}
         >
@@ -2313,12 +2260,12 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
             const isEditingReview = editingReviewId === tx.id;
 
             const borderCol = isPendingReview
-              ? '#f59e0b'
+              ? 'var(--mgmt-orange, #C2410C)'
               : isRejected
-                ? '#64748b'
+                ? 'var(--mgmt-border, #D6DCE5)'
                 : isIncome
-                  ? '#10b981'
-                  : '#f43f5e';
+                  ? 'var(--mgmt-blue, #0F3D6E)'
+                  : 'var(--mgmt-orange, #C2410C)';
 
             return (
               <div
@@ -2330,59 +2277,58 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                 }}
               >
                 <div className="fb-between">
-                  <div style={{ display: 'flex', gap: '0.55rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span
-                      style={{
-                        padding: '0.18rem 0.55rem',
-                        borderRadius: '6px',
-                        fontSize: '0.74rem',
-                        fontWeight: 700,
-                        background: isPendingReview
-                          ? 'rgba(245,158,11,0.2)'
-                          : isIncome
-                            ? 'rgba(16,185,129,0.18)'
-                            : 'rgba(244,63,94,0.18)',
-                        color: isPendingReview ? '#fcd34d' : isIncome ? '#6ee7b7' : '#fda4af',
-                      }}
-                    >
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span className={`fb-badge ${isPendingReview || !isIncome ? 'fb-badge-alert' : ''}`}>
                       {tx.category}
                     </span>
 
                     {isPendingReview ? (
-                      <span style={{ fontSize: '0.78rem', color: '#fbbf24', fontWeight: 800 }}>
-                        ⏳ Prüfbeleg aus Posteingang (Freigabe offen)
+                      <span style={{ fontSize: '0.78rem', color: 'var(--mgmt-orange, #C2410C)', fontWeight: 700 }}>
+                        Prüfbeleg aus Posteingang (Freigabe offen)
                       </span>
                     ) : isRejected ? (
-                      <span style={{ fontSize: '0.78rem', color: '#fca5a5', fontWeight: 700 }}>
-                        ✕ Abgelehnt / Strittig (nicht gebucht)
+                      <span style={{ fontSize: '0.78rem', color: 'var(--mgmt-orange, #C2410C)', fontWeight: 700 }}>
+                        Abgelehnt / Strittig (nicht gebucht)
                       </span>
                     ) : (
                       <span
                         style={{
                           fontSize: '0.78rem',
-                          color: tx.status === 'paid' ? '#4ade80' : '#fbbf24',
+                          color: tx.status === 'paid' ? 'var(--mgmt-blue, #0F3D6E)' : 'var(--mgmt-orange, #C2410C)',
                           fontWeight: 700,
                         }}
                       >
-                        ● {tx.status === 'paid' ? 'Bezahlt' : tx.status === 'open' ? 'Offen' : tx.status}
+                        {tx.status === 'paid' ? 'Bezahlt' : tx.status === 'open' ? 'Offen' : tx.status}
                       </span>
                     )}
 
-                    <span style={{ fontSize: '0.75rem', color: '#9ca3af', fontFamily: 'monospace' }}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--mgmt-muted, #475569)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
                       {tx.booking_date ? new Date(tx.booking_date).toLocaleDateString('de-DE') : ''}
-                      {tx.reference_code ? ` • Ref: ${tx.reference_code}` : ''}
+                      {tx.reference_code ? ` · Ref: ${tx.reference_code}` : ''}
                     </span>
                   </div>
 
-                  <div style={{ fontSize: '1.08rem', fontWeight: 800, color: isRejected ? '#9ca3af' : isIncome ? '#4ade80' : '#fda4af' }}>
+                  <div
+                    style={{
+                      fontSize: '1.06rem',
+                      fontWeight: 800,
+                      color: isRejected
+                        ? 'var(--mgmt-muted, #475569)'
+                        : isIncome
+                          ? 'var(--mgmt-blue, #0F3D6E)'
+                          : 'var(--mgmt-orange, #C2410C)',
+                    }}
+                  >
                     {isIncome ? '+' : '-'}
                     {formatEur(Number(tx.amount))} €
                   </div>
                 </div>
 
-                {tx.description && <div style={{ fontSize: '0.88rem', color: '#e2e8f0' }}>{tx.description}</div>}
+                {tx.description && (
+                  <div style={{ fontSize: '0.88rem', color: 'var(--mgmt-text, #121722)' }}>{tx.description}</div>
+                )}
                 {isRejected && tx.rejection_reason && (
-                  <div style={{ fontSize: '0.78rem', color: '#fca5a5' }}>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--mgmt-orange, #C2410C)' }}>
                     Grund / Vermerk: {tx.rejection_reason}
                   </div>
                 )}
@@ -2391,10 +2337,10 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                 {isPendingReview && isEditingReview && (
                   <div
                     style={{
-                      padding: '0.85rem',
+                      padding: '0.9rem',
                       borderRadius: '10px',
-                      background: '#111827',
-                      border: '1px solid rgba(245,158,11,0.45)',
+                      background: 'var(--mgmt-surface, #FDFCF9)',
+                      border: '1px solid var(--mgmt-orange, #C2410C)',
                       display: 'grid',
                       gap: '0.65rem',
                     }}
@@ -2436,18 +2382,13 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                      <button
-                        type="button"
-                        className="fb-chip"
-                        onClick={() => setEditingReviewId(null)}
-                      >
+                      <button type="button" className="fb-chip" onClick={() => setEditingReviewId(null)}>
                         Abbrechen
                       </button>
                       <button
                         type="button"
                         disabled={isBusy}
-                        className="fb-chip"
-                        style={{ color: '#fca5a5', borderColor: 'rgba(239,68,68,0.5)' }}
+                        className="fb-chip fb-chip-alert"
                         onClick={() =>
                           handleRejectReviewBeleg(
                             tx,
@@ -2456,7 +2397,7 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                           )
                         }
                       >
-                        ✕ Strittig &amp; ggf. in Cockpit öffnen
+                        Strittig &amp; ggf. in Cockpit öffnen
                       </button>
                       <button
                         type="button"
@@ -2470,15 +2411,15 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                           )
                         }
                       >
-                        ✓ Geprüft übernehmen
+                        Geprüft übernehmen
                       </button>
                     </div>
                   </div>
                 )}
 
-                <div className="fb-between" style={{ paddingTop: '0.38rem', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                  <span style={{ fontSize: '0.73rem', color: '#6b7280' }}>
-                    Quelle: {ORGAN_LABELS[tx.source_organ || 'managercockpit'] || tx.source_organ} • Actor:{' '}
+                <div className="fb-between" style={{ paddingTop: '0.38rem', borderTop: '1px solid var(--mgmt-border, #D6DCE5)' }}>
+                  <span style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)' }}>
+                    Quelle: {ORGAN_LABELS[tx.source_organ || 'managercockpit'] || tx.source_organ} · Actor:{' '}
                     {tx.actor_email || 'System'}
                   </span>
                   <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
@@ -2488,9 +2429,8 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                         target="_blank"
                         rel="noopener noreferrer"
                         className="fb-chip"
-                        style={{ color: '#7dd3fc' }}
                       >
-                        📎 Beleg
+                        Beleg
                       </a>
                     )}
 
@@ -2499,11 +2439,10 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                         <button
                           type="button"
                           disabled={isBusy}
-                          className="fb-chip"
-                          style={{ color: '#86efac', borderColor: 'rgba(34,197,94,0.5)', fontWeight: 700 }}
+                          className="fb-chip fb-chip-pri"
                           onClick={() => handleApproveReviewBeleg(tx)}
                         >
-                          ✓ In Buchhaltung übernehmen
+                          In Buchhaltung übernehmen
                         </button>
                         <button
                           type="button"
@@ -2513,27 +2452,26 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                             isEditingReview ? setEditingReviewId(null) : openReviewEditor(tx)
                           }
                         >
-                          ✎ Betrag/Kategorie
+                          Betrag/Kategorie
                         </button>
                         <button
                           type="button"
                           disabled={isBusy}
-                          className="fb-chip"
-                          style={{ color: '#fca5a5', borderColor: 'rgba(239,68,68,0.45)' }}
+                          className="fb-chip fb-chip-alert"
                           onClick={() => handleRejectReviewBeleg(tx, 'Strittig / Abgelehnt', false)}
                         >
-                          ✕ Ablehnen / Strittig
+                          Ablehnen / Strittig
                         </button>
                       </>
                     ) : (
                       <>
                         {!isRejected && (
                           <button type="button" className="fb-chip" onClick={() => handleToggleTxStatus(tx)}>
-                            {tx.status === 'paid' ? '↺ Auf Offen' : '✓ Bezahlt'}
+                            {tx.status === 'paid' ? 'Auf Offen' : 'Bezahlt'}
                           </button>
                         )}
                         <button type="button" className="fb-chip" onClick={() => openEditTx(tx)}>
-                          ✎ Bearbeiten
+                          Bearbeiten
                         </button>
                       </>
                     )}
