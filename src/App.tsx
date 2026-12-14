@@ -12,6 +12,7 @@ import PublicCockpitPage from './components/PublicCockpitPage';
 import PublicFoerderPage from './components/PublicFoerderPage';
 import PublicManagerPage from './components/PublicManagerPage';
 import PublicLegalPage from './components/PublicLegalPage';
+import PublicAdvisorWidget, { type AdvisorProductRoute } from './components/PublicAdvisorWidget';
 import type { PublicRoute } from './components/PublicLayout';
 import { captureAffiliateRefFromUrl } from './utils/affiliate';
 import {
@@ -854,22 +855,30 @@ export default function App() {
     );
   }
 
-  if (route === 'home') {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return <PublicHubHome onNavigate={navigateTo as any} />;
+  // Öffentliche Start- & Produktseiten inkl. SONAR-Berater-Widget
+  // (Gemeinsamer Block hält Chat-Verlauf beim Seitenwechsel erhalten und schaltet live zwischen Blau/Grün um)
+  if (
+    route === 'home' ||
+    route === 'cockpit' ||
+    route === 'foerdercockpit' ||
+    route === 'managercockpit'
+  ) {
+    const productRoute: AdvisorProductRoute = route;
+    return (
+      <>
+        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+        {route === 'home' && <PublicHubHome onNavigate={navigateTo as any} />}
+        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+        {route === 'cockpit' && <PublicCockpitPage onNavigate={navigateTo as any} />}
+        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+        {route === 'foerdercockpit' && <PublicFoerderPage onNavigate={navigateTo as any} />}
+        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+        {route === 'managercockpit' && <PublicManagerPage onNavigate={navigateTo as any} />}
+        <PublicAdvisorWidget currentRoute={productRoute} />
+      </>
+    );
   }
-  if (route === 'cockpit') {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return <PublicCockpitPage onNavigate={navigateTo as any} />;
-  }
-  if (route === 'foerdercockpit') {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return <PublicFoerderPage onNavigate={navigateTo as any} />;
-  }
-  if (route === 'managercockpit') {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return <PublicManagerPage onNavigate={navigateTo as any} />;
-  }
+
   if (
     route === 'impressum' ||
     route === 'datenschutz' ||
