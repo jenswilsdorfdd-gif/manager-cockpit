@@ -1,6 +1,7 @@
 // src/components/PublicLayout.tsx
 // Zentrales Layout für sonar-hub.de:
 // - Unterseiten-Navigation oben & im oberen Footer + Anfrage-Sprung auf #zugang-anfragen
+// - Stufe 3.4: Dediziertes Grün + SONAR-Orange (#C2410C) Farbschema exklusiv für /foerdercockpit (alle anderen Seiten bleiben unverändert)
 // - BFSG / BITV 2.0 / WCAG 2.1 AA Barrierefreiheits-Leiste (Schriftgröße 100/112/125%, Hochkontrast, Link-Unterstreichung, Bewegungs-Stopp)
 // - Direkter Sprunglink zum Hauptinhalt (Skip-Link) & durchgängige :focus-visible Tastatur-Fokusringe
 // - Abmahnsichere technische Architektur- & Vertrauens-Siegel (§ 5 UWG konform)
@@ -55,6 +56,24 @@ export const SONAR_PALETTE = {
   surface: '#F8FAFC',
   card: '#FFFFFF',
   line: '#CBD5E1',
+} as const;
+
+// Stufe 3.4: Exklusives Farbschema für sonar-hub.de/foerdercockpit (Grün der 06:30-Uhr-Technik-Checkmail + SONAR-Orange #C2410C)
+export const FOERDER_PALETTE = {
+  greenDark: '#064E3B',
+  greenPrimary: '#15803D',
+  greenText: '#14532D',
+  greenMid: '#1E3A2F',
+  greenSignal: '#16A34A',
+  greenSoft: '#ECFDF5',
+  greenBorder: '#86EFAC',
+  greenSurface: '#F3FBF6',
+  greenLine: '#BBF7D0',
+  ochre: '#C2410C',
+  ochreHover: '#9A3412',
+  ochreSoft: '#FFF7ED',
+  ochreBorder: '#FDBA74',
+  card: '#FFFFFF',
 } as const;
 
 const ROUTE_HREFS: Record<PublicRoute, string> = {
@@ -433,6 +452,138 @@ const PUBLIC_THEME_CSS = `
     text-decoration: underline;
   }
 
+  /* --- STUFE 3.4: EXKLUSIVES GRÜN + SONAR-ORANGE (#C2410C) FARBSCHEMA FÜR /foerdercockpit --- */
+  .sh-theme-foerder {
+    background-color: #F3FBF6;
+    color: #064E3B;
+  }
+  .sh-theme-foerder h1,
+  .sh-theme-foerder h2,
+  .sh-theme-foerder h3,
+  .sh-theme-foerder h4,
+  .sh-theme-foerder p {
+    color: #064E3B;
+  }
+  .sh-theme-foerder .sh-skip-link {
+    background-color: #064E3B;
+    border-color: #86EFAC;
+  }
+  .sh-theme-foerder a:focus-visible,
+  .sh-theme-foerder button:focus-visible,
+  .sh-theme-foerder input:focus-visible,
+  .sh-theme-foerder select:focus-visible,
+  .sh-theme-foerder textarea:focus-visible,
+  .sh-theme-foerder [tabindex]:focus-visible {
+    outline: 3px solid #064E3B;
+    outline-offset: 3px;
+  }
+  .sh-theme-foerder .sh-btn-primary:focus-visible {
+    outline: 3px solid #064E3B;
+    box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 5px #064E3B;
+  }
+  .sh-theme-foerder .sh-header {
+    background-color: #FFFFFF;
+    border-bottom: 2px solid #86EFAC;
+  }
+  .sh-theme-foerder .sh-brand {
+    color: #064E3B;
+  }
+  .sh-theme-foerder .sh-nav-link {
+    color: #064E3B;
+  }
+  .sh-theme-foerder .sh-nav-link:hover {
+    color: #C2410C;
+  }
+  .sh-theme-foerder .sh-nav-link-active {
+    color: #C2410C;
+    border-bottom-color: #C2410C;
+  }
+  .sh-theme-foerder .sh-card {
+    background-color: #FFFFFF;
+    border-color: #BBF7D0;
+  }
+  .sh-theme-foerder .sh-badge-sky {
+    background-color: #ECFDF5;
+    border-color: #86EFAC;
+    color: #14532D;
+  }
+  .sh-theme-foerder .sh-btn-secondary {
+    background-color: #ECFDF5;
+    color: #14532D;
+    border-color: #16A34A;
+  }
+  .sh-theme-foerder .sh-btn-secondary:hover {
+    background-color: #DCFCE7;
+  }
+  .sh-theme-foerder .sh-btn-outline {
+    color: #064E3B;
+    border-color: #86EFAC;
+  }
+  .sh-theme-foerder .sh-btn-outline:hover {
+    border-color: #064E3B;
+    background-color: #ECFDF5;
+  }
+  .sh-theme-foerder .sh-a11y-toggle {
+    background-color: #F3FBF6;
+    color: #064E3B;
+    border-color: #86EFAC;
+  }
+  .sh-theme-foerder .sh-a11y-toggle:hover {
+    border-color: #064E3B;
+    background-color: #FFFFFF;
+  }
+  .sh-theme-foerder .sh-a11y-toggle-active {
+    border: 2px solid #064E3B;
+    background-color: #ECFDF5;
+  }
+  .sh-theme-foerder .sh-a11y-bar {
+    background-color: #F3FBF6;
+    border-top-color: #BBF7D0;
+  }
+  .sh-theme-foerder .sh-a11y-chip {
+    border-color: #86EFAC;
+    color: #064E3B;
+  }
+  .sh-theme-foerder .sh-a11y-chip[aria-pressed="true"] {
+    background-color: #064E3B;
+    color: #FFFFFF;
+    border-color: #064E3B;
+  }
+  .sh-theme-foerder .sh-trust-seal {
+    background-color: #F3FBF6;
+    border-color: #BBF7D0;
+  }
+  .sh-theme-foerder .sh-trust-icon {
+    background-color: #ECFDF5;
+    border-color: #86EFAC;
+    color: #15803D;
+  }
+  .sh-theme-foerder .sh-input,
+  .sh-theme-foerder .sh-select {
+    border-color: #15803D;
+    background-color: #F3FBF6;
+    color: #064E3B;
+  }
+  .sh-theme-foerder .sh-input::placeholder {
+    color: #1E3A2F;
+    opacity: 0.78;
+  }
+  .sh-theme-foerder .sh-input:focus,
+  .sh-theme-foerder .sh-select:focus {
+    border-color: #064E3B;
+    background-color: #FFFFFF;
+  }
+  .sh-theme-foerder .sh-footer {
+    background-color: #FFFFFF;
+    border-top: 2px solid #86EFAC;
+  }
+  .sh-theme-foerder .sh-login-link {
+    color: #064E3B;
+  }
+  .sh-theme-foerder .sh-login-link:hover {
+    color: #C2410C;
+  }
+
   /* --- BARRIEREFREIHEITS-MODI (SCHRIFTSKALIERUNG, HOCHKONTRAST, UNTERSTREICHUNG, RUHEMODUS) --- */
   .sh-scale-112 .sh-zoom-scope {
     zoom: 1.12;
@@ -517,21 +668,27 @@ const PUBLIC_THEME_CSS = `
   }
 `;
 
-export function SonarSignalLogo({ size = 28 }: { size?: number }) {
+export function SonarSignalLogo({
+  size = 28,
+  color = SONAR_PALETTE.sky,
+}: {
+  size?: number;
+  color?: string;
+}) {
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
       fill="none"
-      stroke={SONAR_PALETTE.sky}
+      stroke={color}
       strokeWidth="2.4"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       style={{ flexShrink: 0 }}
     >
-      <circle cx="12" cy="12" r="2.2" fill={SONAR_PALETTE.sky} stroke="none" />
+      <circle cx="12" cy="12" r="2.2" fill={color} stroke="none" />
       <path d="M5 19a10 10 0 0 1 0-14" />
       <path d="M19 5a10 10 0 0 1 0 14" />
       <path d="M8 16a6 6 0 0 1 0-8" />
@@ -541,7 +698,18 @@ export function SonarSignalLogo({ size = 28 }: { size?: number }) {
 }
 
 // Abmahnsichere technische Architektur- & Vertrauens-Siegel (§ 5 UWG konform – echte Systemeigenschaften, keine Fremdplaketten)
-export function SonarTrustSeals({ compact = false }: { compact?: boolean }) {
+export function SonarTrustSeals({
+  compact = false,
+  variant = 'default',
+}: {
+  compact?: boolean;
+  variant?: 'default' | 'foerder';
+}) {
+  const titleColor =
+    variant === 'foerder' ? FOERDER_PALETTE.greenDark : SONAR_PALETTE.navy;
+  const detailColor =
+    variant === 'foerder' ? FOERDER_PALETTE.greenMid : SONAR_PALETTE.navyMid;
+
   const items = [
     {
       title: 'Lokale Vorab-Schwärzung',
@@ -602,10 +770,10 @@ export function SonarTrustSeals({ compact = false }: { compact?: boolean }) {
         >
           <span className="sh-trust-icon">{item.icon}</span>
           <div style={{ display: 'grid', gap: '2px' }}>
-            <strong style={{ fontSize: '13.5px', fontWeight: 800, color: SONAR_PALETTE.navy }}>
+            <strong style={{ fontSize: '13.5px', fontWeight: 800, color: titleColor }}>
               {item.title}
             </strong>
-            <span style={{ fontSize: '12px', fontWeight: 600, color: SONAR_PALETTE.navyMid, lineHeight: 1.4 }}>
+            <span style={{ fontSize: '12px', fontWeight: 600, color: detailColor, lineHeight: 1.4 }}>
               {item.detail}
             </span>
           </div>
@@ -621,12 +789,13 @@ interface PublicAccessFormProps {
   onNavigate: (target: any, anchorId?: string) => void;
   title?: string;
   subtitle?: string;
+  variant?: 'default' | 'foerder';
 }
 
 const AREA_LABELS: Record<InquiryArea, string> = {
-  cockpit: 'SONAR Cockpit (ab 250 € netto / Monat)',
-  foerdercockpit: 'SONAR Fördercockpit',
-  managercockpit: 'SONAR Managercockpit',
+  cockpit: 'SONAR Cockpit (ab 125 €/Mon. Startvorteil • regulär ab 250 €)',
+  foerdercockpit: 'SONAR Fördercockpit (ab 125 €/Mon. Startvorteil • regulär ab 250 €)',
+  managercockpit: 'SONAR Managercockpit (ab 125 €/Mon. Kombi • regulär ab 250 €)',
 };
 
 export function PublicAccessForm({
@@ -634,6 +803,7 @@ export function PublicAccessForm({
   onNavigate,
   title = 'Zugang & unverbindlichen Einblick anfordern',
   subtitle = 'Wählen Sie den gewünschten Bereich aus und tragen Sie Ihre Kontaktdaten ein – wir melden uns direkt mit den nächsten Schritten.',
+  variant = 'default',
 }: PublicAccessFormProps) {
   const [area, setArea] = useState<InquiryArea>(defaultArea);
   const [company, setCompany] = useState('');
@@ -647,6 +817,11 @@ export function PublicAccessForm({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const activeRef = getActiveAffiliateRef();
+  const isFoerder = variant === 'foerder';
+  const mutedTextColor = isFoerder ? FOERDER_PALETTE.greenMid : SONAR_PALETTE.navyMid;
+  const successBg = isFoerder ? FOERDER_PALETTE.greenSoft : SONAR_PALETTE.skySoft;
+  const successBorder = isFoerder ? FOERDER_PALETTE.greenBorder : SONAR_PALETTE.skyBorder;
+  const successText = isFoerder ? FOERDER_PALETTE.greenDark : SONAR_PALETTE.navy;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -753,7 +928,7 @@ export function PublicAccessForm({
           style={{
             fontSize: '15.5px',
             fontWeight: 600,
-            color: SONAR_PALETTE.navyMid,
+            color: mutedTextColor,
             marginBottom: '6px',
           }}
         >
@@ -763,7 +938,7 @@ export function PublicAccessForm({
           style={{
             fontSize: '12.5px',
             fontWeight: 600,
-            color: SONAR_PALETTE.navyMid,
+            color: mutedTextColor,
             marginBottom: '18px',
           }}
         >
@@ -893,7 +1068,7 @@ export function PublicAccessForm({
               gap: '10px',
               fontSize: '13.5px',
               fontWeight: 600,
-              color: SONAR_PALETTE.navyMid,
+              color: mutedTextColor,
               cursor: 'pointer',
               paddingTop: '4px',
             }}
@@ -958,11 +1133,11 @@ export function PublicAccessForm({
               role="status"
               aria-live="polite"
               style={{
-                backgroundColor: SONAR_PALETTE.skySoft,
-                border: `1.5px solid ${SONAR_PALETTE.skyBorder}`,
+                backgroundColor: successBg,
+                border: `1.5px solid ${successBorder}`,
                 borderRadius: '10px',
                 padding: '14px 16px',
-                color: SONAR_PALETTE.navy,
+                color: successText,
                 fontSize: '14.5px',
                 fontWeight: 700,
               }}
@@ -989,12 +1164,15 @@ interface PublicLayoutProps {
   loginApp?: 'cockpit' | 'foerder' | 'management';
   loginLabel?: string;
   ctaLabel?: string;
+  themeVariant?: 'default' | 'foerder';
   children: ReactNode;
 }
 
 export default function PublicLayout({
   activeRoute,
   onNavigate,
+  ctaLabel = 'Zugang anfragen',
+  themeVariant = 'default',
   children,
 }: PublicLayoutProps) {
   const [a11yOpen, setA11yOpen] = useState(false);
@@ -1002,6 +1180,11 @@ export default function PublicLayout({
   const [highContrast, setHighContrast] = useState(false);
   const [underlineLinks, setUnderlineLinks] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
+
+  const isFoerderTheme = themeVariant === 'foerder';
+  const signalLogoColor = isFoerderTheme
+    ? FOERDER_PALETTE.greenSignal
+    : SONAR_PALETTE.sky;
 
   // Lädt lokal gespeicherte Barrierefreiheits-Präferenzen ohne Drittanbieter-Cookies
   useEffect(() => {
@@ -1116,6 +1299,7 @@ export default function PublicLayout({
 
   const rootClasses = [
     'sh-root',
+    isFoerderTheme ? 'sh-theme-foerder' : '',
     fontScale === '112' ? 'sh-scale-112' : '',
     fontScale === '125' ? 'sh-scale-125' : '',
     highContrast ? 'sh-high-contrast' : '',
@@ -1124,6 +1308,16 @@ export default function PublicLayout({
   ]
     .filter(Boolean)
     .join(' ');
+
+  const dividerColor = isFoerderTheme
+    ? FOERDER_PALETTE.greenLine
+    : SONAR_PALETTE.line;
+  const footerMutedColor = isFoerderTheme
+    ? FOERDER_PALETTE.greenMid
+    : SONAR_PALETTE.navyMid;
+  const footerHeadingColor = isFoerderTheme
+    ? FOERDER_PALETTE.greenDark
+    : SONAR_PALETTE.navy;
 
   return (
     <div className={rootClasses}>
@@ -1147,7 +1341,7 @@ export default function PublicLayout({
             aria-label="SONAR HUB – Zur Startseite"
             onClick={(e) => handleLinkClick(e, 'home')}
           >
-            <SonarSignalLogo size={28} />
+            <SonarSignalLogo size={28} color={signalLogoColor} />
             <span>SONAR HUB</span>
           </a>
 
@@ -1231,7 +1425,7 @@ export default function PublicLayout({
               className="sh-btn-primary"
               style={{ height: '42px', padding: '0 18px', fontSize: '14px' }}
             >
-              Zugang anfragen
+              {ctaLabel}
             </button>
           </div>
         </div>
@@ -1272,7 +1466,7 @@ export default function PublicLayout({
 
                 <span
                   aria-hidden="true"
-                  style={{ width: '1px', height: '22px', backgroundColor: SONAR_PALETTE.line, margin: '0 4px' }}
+                  style={{ width: '1px', height: '22px', backgroundColor: dividerColor, margin: '0 4px' }}
                 />
 
                 <button
@@ -1339,12 +1533,12 @@ export default function PublicLayout({
       <footer className="sh-footer sh-zoom-scope">
         <div className="sh-container" style={{ display: 'grid', gap: '20px' }}>
           {/* TECHNISCHE ARCHITEKTUR- & VERTRAUENS-SIEGEL (ABMAHNSICHER NACH § 5 UWG) */}
-          <SonarTrustSeals compact />
+          <SonarTrustSeals compact variant={themeVariant} />
 
           {/* FOOTER ZEILE 1: MARKE + IM VERTRIEB DER | UNTERSEITEN | RECHTLICHE UNTERSEITEN */}
           <div
             style={{
-              borderTop: `1px solid ${SONAR_PALETTE.line}`,
+              borderTop: `1px solid ${dividerColor}`,
               paddingTop: '18px',
               display: 'flex',
               justifyContent: 'space-between',
@@ -1363,13 +1557,13 @@ export default function PublicLayout({
                 fontSize: '15px',
               }}
             >
-              <SonarSignalLogo size={22} />
+              <SonarSignalLogo size={22} color={signalLogoColor} />
               <span>SONAR HUB</span>
               <span
                 style={{
                   fontWeight: 600,
                   fontSize: '13px',
-                  color: SONAR_PALETTE.navyMid,
+                  color: footerMutedColor,
                 }}
               >
                 • im Vertrieb der {LEGAL_OPERATOR.company}
@@ -1442,7 +1636,7 @@ export default function PublicLayout({
           {/* LETZTE FOOTER-ZEILE NEBEN COPYRIGHT: EXPLIZITE LOGINS ZU DEN DREI SUBDOMAINS */}
           <div
             style={{
-              borderTop: `1px solid ${SONAR_PALETTE.line}`,
+              borderTop: `1px solid ${dividerColor}`,
               paddingTop: '14px',
               display: 'flex',
               justifyContent: 'space-between',
@@ -1451,7 +1645,7 @@ export default function PublicLayout({
               gap: '12px',
               fontSize: '12.5px',
               fontWeight: 600,
-              color: SONAR_PALETTE.navyMid,
+              color: footerMutedColor,
             }}
           >
             <span>
@@ -1459,7 +1653,7 @@ export default function PublicLayout({
             </span>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 800, color: SONAR_PALETTE.navy }}>Login:</span>
+              <span style={{ fontWeight: 800, color: footerHeadingColor }}>Login:</span>
               <a
                 href={buildSubdomainAppUrl('cockpit', 'login')}
                 target="_blank"
