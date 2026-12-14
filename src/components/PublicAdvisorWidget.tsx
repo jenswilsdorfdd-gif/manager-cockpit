@@ -7,7 +7,6 @@
 //                         Markanter Rahmen & CTA immer in SONAR-Orange (#C2410C)
 
 import { useState, useEffect, useRef, useCallback, type FormEvent } from 'react';
-import { supabase } from '../supabase';
 
 export type AdvisorProductRoute = 'home' | 'cockpit' | 'foerdercockpit' | 'managercockpit';
 type AdvisorTab = 'chat' | 'booking';
@@ -69,6 +68,9 @@ declare global {
 
 const TURNSTILE_SCRIPT_ID = 'sonar-cf-turnstile-script';
 const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim();
+const SUPABASE_URL = (
+  import.meta.env.VITE_SUPABASE_URL || 'https://loyzfkxkuyypgteskxkm.supabase.co'
+).replace(/\/+$/, '');
 
 const PRODUCT_BY_ROUTE: Record<
   AdvisorProductRoute,
@@ -111,59 +113,51 @@ function groupSlotsByDay(slots: TimeSlot[]): DayGroup[] {
 }
 
 async function invokePublicAdvisor<T>(payload: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('sonar-public-advisor', {
-    body: payload,
+  const endpoint = `${SUPABASE_URL}/functions/v1/sonar-public-advisor`;
+
+  // Bewusst als CORS-Simple-Request (text/plain, keine Custom-Header):
+  // Umgeht den im Browser blockierten OPTIONS-Preflight und ruft die öffentliche
+  // Edge Function (Verify JWT: AUS) direkt per POST auf; das Backend liest JSON via req.json().
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain;charset=UTF-8',
+    },
+    body: JSON.stringify(payload),
   });
 
-  if (error) {
-    let serverMsg = '';
-    let statusInfo = '';
+  const rawText = (await res.text()).trim();
+  let parsed: Record<string, unknown> | null = null;
+  if (rawText) {
     try {
-      const ctx = (error as { context?: Response }).context;
-      if (ctx) {
-        if (typeof ctx.status === 'number' && ctx.status > 0) {
-          statusInfo = `HTTP ${ctx.status}`;
-        }
-        const reader = typeof ctx.clone === 'function' ? ctx.clone() : ctx;
-        if (typeof reader.text === 'function') {
-          const rawText = (await reader.text()).trim();
-          if (rawText) {
-            try {
-              const parsed = JSON.parse(rawText);
-              if (parsed && typeof parsed.error === 'string') {
-                serverMsg = parsed.error;
-              } else if (parsed && typeof parsed.message === 'string') {
-                serverMsg = parsed.message;
-              } else {
-                serverMsg = rawText.slice(0, 180);
-              }
-            } catch {
-              serverMsg = rawText.slice(0, 180);
-            }
-          }
-        }
-      }
+      parsed = JSON.parse(rawText) as Record<string, unknown>;
     } catch {
-      // Fallback unten
+      parsed = null;
     }
-
-    const detail = serverMsg || error.message || '';
-    console.error('[SONAR Berater] Edge-Function-Fehler:', { statusInfo, detail, error });
-    throw new Error(
-      detail
-        ? `${detail}${statusInfo && !detail.includes(statusInfo) ? ` (${statusInfo})` : ''}`
-        : `Der Beratungsdienst ist kurzzeitig nicht erreichbar${statusInfo ? ` (${statusInfo})` : ''}.`,
-    );
   }
 
-  if (data && typeof data === 'object' && 'error' in data && (data as { error?: unknown }).error) {
-    throw new Error(String((data as { error?: unknown }).error));
+  if (!res.ok) {
+    const serverMsg =
+      (parsed && typeof parsed.error === 'string' && parsed.error) ||
+      (parsed && typeof parsed.message === 'string' && parsed.message) ||
+      rawText.slice(0, 180) ||
+      `Der Beratungsdienst antwortete mit HTTP ${res.status}.`;
+    console.error('[SONAR Berater] Edge-Function-Fehler:', { status: res.status, serverMsg });
+    throw new Error(serverMsg);
   }
 
-  return data as T;
+  if (parsed && 'error' in parsed && parsed.error) {
+    throw new Error(String(parsed.error));
+  }
+
+  return (parsed ?? {}) as T;
 }
 
 const widgetStyles = `
+  .sonar-adv-wrap,
+  .sonar-adv-wrap * {
+    box-sizing: border-box;
+  }
   .sonar-adv-wrap {
     --adv-orange: #C2410C;
     --adv-orange-hover: #9A3412;
@@ -320,6 +314,7 @@ const widgetStyles = `
   .sonar-adv-body {
     flex: 1;
     overflow-y: auto;
+    overflow-x: hidden;
     padding: 0.95rem;
     display: flex;
     flex-direction: column;
@@ -387,6 +382,7 @@ const widgetStyles = `
     flex-shrink: 0;
   }
   .sonar-adv-input {
+    width: 100%;
     flex: 1;
     min-width: 0;
     padding: 0.58rem 0.75rem;
@@ -413,6 +409,7 @@ const widgetStyles = `
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     transition: background-color 0.15s ease;
   }
   .sonar-adv-send:hover:not(:disabled) {
@@ -461,7 +458,7 @@ const widgetStyles = `
   }
   .sonar-adv-slots {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.4rem;
   }
   .sonar-adv-slot {
@@ -486,10 +483,11 @@ const widgetStyles = `
   }
   .sonar-adv-field-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 0.5rem;
   }
   .sonar-adv-field {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 0.22rem;
