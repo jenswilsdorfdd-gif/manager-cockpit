@@ -1,6 +1,7 @@
 // src/components/PublicHubHome.tsx
 // Öffentliche Hauptseite (sonar-hub.de):
 // - Praxis-Trust (inkl. abmahnsicherer §-5-UWG-Einordnung), technische Vertrauens-Siegel,
+//   einheitlicher B2B-Preis- & Laufzeit-Baukasten (Stand Block C, 14.12.2026),
 //   EU-Datenschutz, EU-KI-VO & Umweltverantwortung sowie direkte Verlinkung auf die 3 Unterseiten
 // - Barrierearm nach BFSG / BITV 2.0 / WCAG 2.1 AA (Landmark-Semantik, Tastaturfokus & Zoom-Sicherheit)
 
@@ -33,11 +34,11 @@ const HUB_TOOLS: HubToolCard[] = [
     badge: 'Akten, Fristen & Versand',
     title: 'SONAR Cockpit',
     summary:
-      'Behördenpost, Verträge, Fristen sowie direkter E-Mail- und Fax-Versand mit Sendebericht sauber an einem Platz.',
+      'Behördenpost, Verträge, Fristen, KI-Tiefenläufe sowie direkter E-Mail- und Fax-Versand mit Sendebericht sauber an einem Platz.',
     bullets: [
-      'Alle Eingänge, Akten & Fristen sofort im Blick',
-      'Schreiben vorbereiten & direkt mit Nachweis versenden',
-      'Klare Monatspakete ab 250 € netto (0 € Einrichtung)',
+      'Kein Systemwechsel: Mitarbeiter scannen oder leiten einfach weiter',
+      'Alle Eingänge, Akten, Fristen & Sendeberichte sofort im Blick',
+      'Ab 125 €/Mon. im Startvorteil (regulär ab 250 € • Top-10-Beta: 0 € Setup)',
     ],
     ctaText: 'Zum SONAR Cockpit',
   },
@@ -47,11 +48,11 @@ const HUB_TOOLS: HubToolCard[] = [
     badge: 'Zuschüsse & Nachweise',
     title: 'SONAR Fördercockpit',
     summary:
-      'Beratungs- und Digitalisierungsförderung strukturiert abwickeln – mit festen Schritten, Fristen und geordneten Nachweisen.',
+      'Beratungs- und Digitalisierungsförderung strukturiert abwickeln – mit festen Schritten, Fristenradar und geordneten Nachweisen.',
     bullets: [
       'Klare Schrittfolge vom Antrag bis zum Verwendungsnachweis',
       'Unterlagen zentral gebündelt statt E-Mail-Pingpong',
-      'Saubere Zusammenarbeit zwischen Betrieb und Beratung',
+      'Einheitlicher Baukasten ab 250 €/Mon. (-50 % Frühbucher bis 15.01.2027)',
     ],
     ctaText: 'Zum SONAR Fördercockpit',
   },
@@ -61,11 +62,11 @@ const HUB_TOOLS: HubToolCard[] = [
     badge: 'Aufgaben, Zahlen & Team',
     title: 'SONAR Managercockpit',
     summary:
-      'Tagesgeschäft, offene Wiedervorlagen, Zahlungsflüsse und interne Team-Abstimmung übersichtlich in einer Zentrale.',
+      'Tagesgeschäft, offene Wiedervorlagen, ZUGFeRD-E-Rechnungen (EN16931), Prüfbelege und Team-Abstimmung in einer Zentrale.',
     bullets: [
-      'Aufgaben & Zuständigkeiten ohne Reibungsverluste',
-      'Einnahmen, Ausgaben & Projektstände auf einen Blick',
-      'Direkte Abstimmung im Team ohne Tool-Chaos',
+      'Aufgaben, Fristen & Zuständigkeiten ohne Reibungsverluste',
+      'Einnahmen, Ausgaben & ZUGFeRD-Abrechnung auf einen Blick',
+      'Als Kombi-Tool (+1.500 € Setup) volle 12 Monate -50 % Lizenzvorteil',
     ],
     ctaText: 'Zum SONAR Managercockpit',
   },
@@ -101,11 +102,11 @@ const TRUST_CASES: TrustCase[] = [
       'Fehlerhafte Aktenlagen einer Stelle durch lückenlos sortierte Zahlungsbelege und Quotenberechnungen Punkt für Punkt widerlegt.',
   },
   {
-    tag: 'Kassen & Berufsgenossenschaft',
-    result: 'Doppelbescheide schriftlich aufgehoben',
-    title: 'Doppelte Registrierungen im System aufgedeckt',
+    tag: 'Inkasso, Banken & Kassen',
+    result: 'Doppelbescheide & unberechtigte Forderungen geklärt',
+    title: 'Titel, Gebühren & doppelte Registrierungen sauber geprüft',
     detail:
-      'Doppelt vergebene Unternehmensnummern und vermischte Beitragsbescheide sauber geordnet und überzählige Bescheide aufheben lassen.',
+      'Vermischte Beitragsbescheide, überhöhte Nebenforderungen und unklare Bankvorgänge strukturiert aufgearbeitet und schriftlich bereinigt.',
   },
   {
     tag: 'Fristen & Zustellnachweise',
@@ -123,6 +124,30 @@ const TRUST_CASES: TrustCase[] = [
   },
 ];
 
+const BAUKASTEN_TIERS = [
+  {
+    name: 'Bronze',
+    seats: '1 Zugang inklusive',
+    regular: '250 €',
+    promo: '125 €',
+    detail: 'Ideal für Einzelunternehmen, Geschäftsführer & kompakte KMU.',
+  },
+  {
+    name: 'Silber',
+    seats: 'bis 3 Zugänge inklusive',
+    regular: '450 €',
+    promo: '225 €',
+    detail: 'Für Wachstumsbetriebe, Verwaltungen & eingespielte Büroteams.',
+  },
+  {
+    name: 'Gold',
+    seats: 'bis 10 Zugänge inklusive',
+    regular: '750 €',
+    promo: '375 €',
+    detail: 'Für Unternehmensgruppen, Kanzleien & größere Organisationen.',
+  },
+];
+
 const STANDARDS_ITEMS = [
   {
     badge: 'EU-Datenschutz & DSGVO',
@@ -130,9 +155,9 @@ const STANDARDS_ITEMS = [
     text: 'Klare Verarbeitung nach europäischem Datenschutzrecht – ohne Werbe-Tracker, ohne Datenverkauf und ohne verstecktes Nutzer-Profiling.',
   },
   {
-    badge: 'Mandantentrennung',
+    badge: 'Mandantentrennung & Zero-Access',
     title: 'Geschützte Betriebs- & Geschäftsdaten',
-    text: 'Jeder Betrieb arbeitet in seinem klar abgetrennten Bereich; vertrauliche Stammdaten werden vor externen Prüfschritten automatisch geschützt.',
+    text: 'Jeder Betrieb arbeitet in seinem technisch isolierten Bereich; Support-Einblick ist ausschließlich über Ihre aktive 60-Minuten-Freigabe möglich.',
   },
   {
     badge: 'Lokale Vorab-Schwärzung & EU-KI-VO',
@@ -147,12 +172,12 @@ const STANDARDS_ITEMS = [
   {
     badge: 'Grün & papierlos arbeiten',
     title: 'Ressourcenschonend ohne Papier- und Ordnerberge',
-    text: 'Digitale Fallakten, Online-Unterschrift sowie direkter E-Mail- und E-Fax-Versand sparen tausende Blatt Papier, Toner und physische Postwege.',
+    text: 'Digitale Fallakten, Online-Unterschrift sowie direkter E-Mail- und Cloud-Fax-Versand sparen tausende Blatt Papier, Toner und physische Postwege.',
   },
   {
-    badge: 'Saubere Architektur',
-    title: 'Schlanke Abläufe statt aufgeblähter Systeme',
-    text: 'Kurze digitale Wege, schnelle Ladezeiten und gebündelte Werkzeuge sparen im Betriebsalltag spürbar Zeit, Energie und unnötige Fahrten.',
+    badge: 'E-Rechnung & EU Data Act',
+    title: 'ZUGFeRD EN16931 ab Werk & 1-Klick-Datenexport',
+    text: 'Monatliche Abrechnung nachträglich per strukturierter ZUGFeRD-E-Rechnung ohne Kreditkarten-Zwang – plus jederzeitiger vollständiger ZIP-Datenexport.',
   },
 ];
 
@@ -204,14 +229,14 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
         className="sh-container"
         style={{ paddingTop: '36px', paddingBottom: '64px', display: 'grid', gap: '40px' }}
       >
-        {/* 1. HERO: EMPFANG, ÜBERBLICK & TECHNISCHE VERTRAUENS-SIEGEL */}
+        {/* 1. HERO: EMPFANG, UNTERNEHMER-VORTEIL, EINFÜHRUNGS-SICHERHEIT & TRUST-SIEGEL */}
         <section
           aria-labelledby="sonar-home-hero-heading"
           className="sh-card"
           style={{ padding: '40px 32px' }}
         >
           <div className="sh-badge-sky" style={{ marginBottom: '16px' }}>
-            Aus der Unternehmer-Praxis • Seit über 1 Jahr im Live-Betrieb
+            Aus der Unternehmer-Praxis • Seit über 1 Jahr im täglichen Live-Betrieb
           </div>
 
           <h1
@@ -220,11 +245,11 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
               fontSize: 'clamp(30px, 4.2vw, 48px)',
               lineHeight: 1.12,
               fontWeight: 800,
-              maxWidth: '860px',
+              maxWidth: '880px',
               marginBottom: '16px',
             }}
           >
-            Schluss mit Papierkrieg, Fristendruck und teurem Blindflug im Betrieb.
+            Zeit gewinnen, unberechtigte Forderungen abwehren und jede Frist im Betrieb sicher beherrschen.
           </h1>
 
           <p
@@ -233,13 +258,32 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
               lineHeight: 1.6,
               fontWeight: 600,
               color: SONAR_PALETTE.navyMid,
-              maxWidth: '840px',
-              marginBottom: '26px',
+              maxWidth: '860px',
+              marginBottom: '16px',
             }}
           >
-            Entwickelt von Geschäftsführer-Unternehmern für den eigenen Alltag im Betrieb – klar
-            strukturiert, praxistauglich und direkt über den SONAR Hub gebündelt.
+            Entwickelt von aktiven Geschäftsführern gegen den täglichen Behörden-, Vertrags- und
+            Papierkrieg – für spürbaren Haftungsschutz, saubere Liquidität und prüfungsfeste Akten.
           </p>
+
+          <div
+            style={{
+              backgroundColor: SONAR_PALETTE.skySoft,
+              border: `1px solid ${SONAR_PALETTE.skyBorder}`,
+              borderRadius: '12px',
+              padding: '14px 18px',
+              marginBottom: '26px',
+              maxWidth: '860px',
+              fontSize: '15px',
+              lineHeight: 1.55,
+              fontWeight: 700,
+              color: SONAR_PALETTE.navy,
+            }}
+          >
+            Kein Systemwechsel nötig: SONAR läuft ab Tag 1 parallel zu Outlook, Gmail, Ihrem
+            Steuerbüro und bestehenden Büro-Scannern mit – Ihre Mitarbeiter scannen Papierpost oder
+            leiten E-Mails einfach weiter. In 10 Tagen schlüsselfertig eingerichtet.
+          </div>
 
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '28px' }}>
             <a
@@ -256,6 +300,15 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
               className="sh-btn-secondary"
             >
               Alle drei Tools entdecken
+            </button>
+
+            <button
+              type="button"
+              onClick={() => scrollToSection('baukasten')}
+              className="sh-btn-outline"
+              style={{ minHeight: '46px', padding: '8px 20px', fontSize: '15px' }}
+            >
+              Preise &amp; Baukasten
             </button>
 
             <button
@@ -283,7 +336,15 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
                 100 % Praxiseinsatz
               </div>
               <div style={{ fontSize: '14px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
-                Von aktiven Geschäftsführern im eigenen Tagesgeschäft genutzt
+                Von aktiven Geschäftsführern im eigenen Tagesgeschäft gebaut und genutzt
+              </div>
+            </div>
+            <div>
+              <div style={{ fontSize: '20px', fontWeight: 800, color: SONAR_PALETTE.navy }}>
+                Glatter B2B-Baukasten
+              </div>
+              <div style={{ fontSize: '14px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
+                Einheitliche Tarife ab 250 €/Mon. (-50 % Startvorteil) • Abrechnung nachträglich
               </div>
             </div>
             <div>
@@ -291,15 +352,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
                 EU-datenschutzkonform
               </div>
               <div style={{ fontSize: '14px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
-                DSGVO-konforme Struktur, Mandantentrennung &amp; null Werbe-Tracking
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: '20px', fontWeight: 800, color: SONAR_PALETTE.navy }}>
-                Papierlos &amp; sauber
-              </div>
-              <div style={{ fontSize: '14px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
-                Ressourcenschonend digital arbeiten ohne Akten- und Druckerschlacht
+                DSGVO-konforme Mandantentrennung, deutsche Backups &amp; null Werbe-Tracking
               </div>
             </div>
           </div>
@@ -436,7 +489,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  minHeight: '370px',
+                  minHeight: '380px',
                 }}
               >
                 <div>
@@ -504,7 +557,207 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
           </div>
         </section>
 
-        {/* 4. EU-DATENSCHUTZ, BARRIEREFREIHEIT & UMWELTBEWUSST PAPIERLOS ARBEITEN */}
+        {/* 4. EINHEITLICHER SONAR-BAUKASTEN & KONDITIONEN (100 % GLATTE B2B-NETTOPREISE) */}
+        <section
+          id="baukasten"
+          aria-labelledby="sonar-home-pricing-heading"
+          className="sh-card"
+          style={{ padding: '34px 28px' }}
+        >
+          <div style={{ maxWidth: '840px', marginBottom: '22px' }}>
+            <div
+              style={{
+                fontSize: '13px',
+                fontWeight: 800,
+                color: SONAR_PALETTE.ochre,
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                marginBottom: '6px',
+              }}
+            >
+              Einheitlicher Baukasten für alle drei Werkzeuge • 100 % glatte B2B-Nettopreise
+            </div>
+            <h2
+              id="sonar-home-pricing-heading"
+              style={{ fontSize: '28px', fontWeight: 800, marginBottom: '8px' }}
+            >
+              Transparente Konditionen nach dem Hetzner-Prinzip – ohne versteckte Kostenfallen
+            </h2>
+            <p style={{ fontSize: '15.5px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
+              Einmal schlüsselfertig in 10 Tagen eingerichtet, monatlich erst nachträglich zum 1. des
+              Folgemonats per strukturierter ZUGFeRD-E-Rechnung (EN16931) abgerechnet – ohne
+              Kreditkarten- oder Lastschriftzwang.
+            </p>
+          </div>
+
+          {/* MONATSLIZENZEN JE TOOL (BRONZE / SILBER / GOLD) */}
+          <div className="sh-grid-3" style={{ marginBottom: '20px' }}>
+            {BAUKASTEN_TIERS.map((tier) => (
+              <article
+                key={tier.name}
+                style={{
+                  backgroundColor: SONAR_PALETTE.surface,
+                  border: `1px solid ${SONAR_PALETTE.line}`,
+                  borderRadius: '14px',
+                  padding: '22px 20px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                }}
+              >
+                <div>
+                  <div className="sh-badge-sky" style={{ marginBottom: '10px' }}>
+                    {tier.seats}
+                  </div>
+                  <h3 style={{ fontSize: '21px', fontWeight: 800, marginBottom: '6px' }}>
+                    Tarif {tier.name}
+                  </h3>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'baseline',
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                      marginBottom: '4px',
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: '28px',
+                        fontWeight: 800,
+                        color: SONAR_PALETTE.ochre,
+                      }}
+                    >
+                      ab {tier.promo}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '13.5px',
+                        fontWeight: 700,
+                        color: SONAR_PALETTE.navyMid,
+                      }}
+                    >
+                      / Mon. im Startvorteil
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '13.5px',
+                      fontWeight: 700,
+                      color: SONAR_PALETTE.navy,
+                      marginBottom: '10px',
+                    }}
+                  >
+                    Regulär {tier.regular} netto / Monat je Tool • +50 €/Mon. je Extra-Zugang
+                  </div>
+                  <p style={{ fontSize: '14px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
+                    {tier.detail}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {/* SETUP-BAUKASTEN & LAUFZEIT-/STARTVORTEILE */}
+          <div className="sh-grid-2" style={{ marginBottom: '18px' }}>
+            <div
+              style={{
+                backgroundColor: SONAR_PALETTE.surface,
+                border: `1px solid ${SONAR_PALETTE.line}`,
+                borderRadius: '14px',
+                padding: '20px 22px',
+              }}
+            >
+              <div className="sh-badge-sky" style={{ marginBottom: '10px' }}>
+                Schlüsselfertiges 10-Tage-Setup (100 % Vorkasse)
+              </div>
+              <h3 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '8px' }}>
+                Modularer Einrichtungs-Baukasten
+              </h3>
+              <ul
+                style={{
+                  margin: 0,
+                  paddingLeft: '18px',
+                  display: 'grid',
+                  gap: '6px',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  color: SONAR_PALETTE.navyMid,
+                }}
+              >
+                <li>
+                  <strong style={{ color: SONAR_PALETTE.navy }}>1. SONAR-Tool (inkl. 1. Firma):</strong>{' '}
+                  3.500 € einmalig (Domain-/Mail-Anbindung, Scanner, Fax &amp; Team-Einweisung)
+                </li>
+                <li>
+                  <strong style={{ color: SONAR_PALETTE.navy }}>Jedes weitere SONAR-Tool:</strong>{' '}
+                  +1.500 € (2 Tools = 5.000 € • alle 3 Tools = 6.500 €)
+                </li>
+                <li>
+                  <strong style={{ color: SONAR_PALETTE.navy }}>Jede zusätzliche Firma:</strong>{' '}
+                  +500 € einmalig • <strong style={{ color: SONAR_PALETTE.navy }}>Enterprise / Eigenbetrieb (BYOK):</strong> ab 24.000 €
+                </li>
+                <li>
+                  <strong style={{ color: SONAR_PALETTE.navy }}>Flexible Zusatzpakete bei Spitzenlast:</strong>{' '}
+                  +10 KI-Tiefenläufe = 40 € • +100 Fax-Seiten = 20 € • +100 KI-Scans = 15 €
+                </li>
+              </ul>
+            </div>
+
+            <div
+              style={{
+                backgroundColor: SONAR_PALETTE.surface,
+                border: `1px solid ${SONAR_PALETTE.line}`,
+                borderRadius: '14px',
+                padding: '20px 22px',
+              }}
+            >
+              <div className="sh-badge-ochre" style={{ marginBottom: '10px' }}>
+                Startvorteile &amp; faire Kündigungsregeln
+              </div>
+              <h3 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '8px' }}>
+                Volle Flexibilität oder 50 % Einführungsvorteil
+              </h3>
+              <ul
+                style={{
+                  margin: 0,
+                  paddingLeft: '18px',
+                  display: 'grid',
+                  gap: '6px',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  color: SONAR_PALETTE.navyMid,
+                }}
+              >
+                <li>
+                  <strong style={{ color: SONAR_PALETTE.navy }}>Ohne Rabatt:</strong>{' '}
+                  Ab Monat 1 jederzeit monatlich kündbar (1 Monat Frist zum Monatsende)
+                </li>
+                <li>
+                  <strong style={{ color: SONAR_PALETTE.navy }}>Erste 10 Beta-Tester (SONAR Cockpit):</strong>{' '}
+                  0 € Setup + -50 % in Monat 1–6 (12 Monate Mindestlaufzeit, ab Monat 13 monatlich kündbar)
+                </li>
+                <li>
+                  <strong style={{ color: SONAR_PALETTE.navy }}>Frühbucher bis 15.01.2027:</strong>{' '}
+                  3.500 € Setup + -50 % in Monat 1–6 (12 Monate Mindestlaufzeit, ab Monat 13 monatlich kündbar)
+                </li>
+                <li>
+                  <strong style={{ color: SONAR_PALETTE.navy }}>Managercockpit-Kombi:</strong>{' '}
+                  Mit Setup volle 12 Monate -50 % Lizenzvorteil (Monat 1–12; ab Monat 13 monatlich kündbar)
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <p style={{ fontSize: '12.5px', fontWeight: 600, color: SONAR_PALETTE.navyMid, margin: 0 }}>
+            Alle Preisangaben verstehen sich als glatte B2B-Nettopreise zzgl. gesetzlicher
+            Umsatzsteuer ausschließlich für gewerbliche Kunden, Freiberufler und juristische Personen
+            (§ 14 BGB).
+          </p>
+        </section>
+
+        {/* 5. EU-DATENSCHUTZ, BARRIEREFREIHEIT & UMWELTBEWUSST PAPIERLOS ARBEITEN */}
         <section
           aria-labelledby="sonar-home-standards-heading"
           className="sh-card"
@@ -581,7 +834,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
                 maxWidth: '680px',
               }}
             >
-              Bereit, Ihren Betrieb ohne Papierstapel und Fristendruck neu zu ordnen?
+              Bereit, Ihren Betrieb ohne Systemwechsel, Papierstapel und Fristendruck neu zu ordnen?
             </p>
             <button
               type="button"
@@ -593,7 +846,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
           </div>
         </section>
 
-        {/* 5. ANFRAGEFORMULAR (ZIEL FÜR ALLE "ZUGANG ANFRAGEN"-BUTTONS) */}
+        {/* 6. ANFRAGEFORMULAR (ZIEL FÜR ALLE "ZUGANG ANFRAGEN"-BUTTONS) */}
         <PublicAccessForm defaultArea="cockpit" onNavigate={onNavigate} />
       </div>
     </PublicLayout>
