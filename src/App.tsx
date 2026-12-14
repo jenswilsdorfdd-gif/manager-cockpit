@@ -23,6 +23,7 @@ import {
 import TaskManager from './components/TaskManager';
 import FinanceAndBillingCenter from './components/FinanceAndBillingCenter';
 import CrmPipelineCenter from './components/CrmPipelineCenter';
+import HqBookingsCenter from './components/HqBookingsCenter';
 import SaasControlCenter from './components/SaasControlCenter';
 import TechControlRoom from './components/TechControlRoom';
 import LegalDocsManager from './components/LegalDocsManager';
@@ -30,7 +31,7 @@ import HqSecurityGate from './components/HqSecurityGate';
 import MobileEmergencyScreen from './components/MobileEmergencyScreen';
 
 export type RouteMode = PublicRoute | 'barrierefreiheit';
-type ManagementView = 'dashboard' | 'tasks' | 'finance' | 'crm' | 'saas' | 'legal' | 'chat' | 'tech';
+type ManagementView = 'dashboard' | 'tasks' | 'finance' | 'crm' | 'bookings' | 'saas' | 'legal' | 'chat' | 'tech';
 type ThemeMode = 'light' | 'dark';
 
 const ROUTE_PATHS: Record<RouteMode, string> = {
@@ -216,6 +217,9 @@ interface DashboardKpis {
   activeLeads: number;
   pipelineEur: number;
   handedOffFoerder: number;
+  upcomingBookings: number;
+  upcomingBookingsJens: number;
+  upcomingBookingsNico: number;
   activeSaasTenants: number;
   openSlotAndAddons: number;
   totalChatMessages: number;
@@ -233,6 +237,9 @@ const INITIAL_KPIS: DashboardKpis = {
   activeLeads: 0,
   pipelineEur: 0,
   handedOffFoerder: 0,
+  upcomingBookings: 0,
+  upcomingBookingsJens: 0,
+  upcomingBookingsNico: 0,
   activeSaasTenants: 0,
   openSlotAndAddons: 0,
   totalChatMessages: 0,
@@ -287,7 +294,13 @@ function ManagementWorkspaceGuard({
 
   // Beim Wechsel auf einen Nicht-HQ-Workspace HQ-exklusive Ansichten automatisch verlassen
   useEffect(() => {
-    if (!isHqWorkspace && (activeView === 'saas' || activeView === 'legal' || activeView === 'tech')) {
+    if (
+      !isHqWorkspace &&
+      (activeView === 'bookings' ||
+        activeView === 'saas' ||
+        activeView === 'legal' ||
+        activeView === 'tech')
+    ) {
       setActiveView('dashboard');
     }
   }, [isHqWorkspace, activeView]);
@@ -295,7 +308,8 @@ function ManagementWorkspaceGuard({
   const loadKpis = useCallback(async () => {
     if (!authorized) return;
     const nowIso = new Date().toISOString();
-    const since24h = new Date(Date.now() - 86400000).toISOString();
+    const nowMs = Date.now();
+    const since24h = new Date(nowMs - 86400000).toISOString();
 
     const [tasksRes, docsRes, txRes, crmRes, chatRes] = await Promise.allSettled([
       supabase.from('tasks').select('status, due_date').eq('workspace_id', wsId),
@@ -375,6 +389,9 @@ function ManagementWorkspaceGuard({
     );
     const recentChat = chatRows.filter((m) => Boolean(m.created_at && m.created_at >= since24h)).length;
 
+    let upcomingBookings = 0;
+    let upcomingBookingsJens = 0;
+    let upcomingBookingsNico = 0;
     let activeSaasTenants = 0;
     let openSlotAndAddons = 0;
     let lastCheckStatus = 'OK';
@@ -382,7 +399,7 @@ function ManagementWorkspaceGuard({
     let openTechAlerts = 0;
 
     if (isHqWorkspace) {
-      const [quotasRes, addonsRes, ticketsRes, checkRes] = await Promise.allSettled([
+      const [quotasRes, addonsRes, ticketsRes, checkRes, bookingsRes] = await Promise.allSettled([
         supabase.from('tenant_quotas').select('tier_id, is_unlimited'),
         supabase
           .from('tenant_quota_addon_orders')
@@ -398,6 +415,12 @@ function ManagementWorkspaceGuard({
           .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle(),
+        session?.access_token
+          ? supabase.functions.invoke('sonar-public-advisor_index', {
+              body: { action: 'hq_list' },
+              headers: { Authorization: `Bearer ${session.access_token}` },
+            })
+          : Promise.resolve({ data: null, error: null }),
       ]);
 
       const qRows: Array<{ tier_id?: string; is_unlimited?: boolean }> =
@@ -430,6 +453,21 @@ function ManagementWorkspaceGuard({
         lastCheckStatus = String(chk.overall_status || 'ok').toUpperCase();
         lastCheckRatio = `${chk.passed_checks ?? 0}/${chk.total_checks ?? 0} OK`;
       }
+
+      if (bookingsRes.status === 'fulfilled' && bookingsRes.value?.data?.bookings) {
+        const bRows = bookingsRes.value.data.bookings as Array<{
+          status?: string;
+          host_key?: string;
+          slot_end?: string;
+        }>;
+        for (const b of bRows) {
+          if (b.status === 'confirmed' && b.slot_end && Date.parse(b.slot_end) >= nowMs) {
+            upcomingBookings += 1;
+            if (b.host_key === 'jens') upcomingBookingsJens += 1;
+            if (b.host_key === 'nico') upcomingBookingsNico += 1;
+          }
+        }
+      }
     }
 
     setKpis({
@@ -440,6 +478,9 @@ function ManagementWorkspaceGuard({
       activeLeads: crmRows.length,
       pipelineEur,
       handedOffFoerder,
+      upcomingBookings,
+      upcomingBookingsJens,
+      upcomingBookingsNico,
       activeSaasTenants,
       openSlotAndAddons,
       totalChatMessages: chatRows.length,
@@ -448,7 +489,7 @@ function ManagementWorkspaceGuard({
       lastCheckRatio,
       openTechAlerts,
     });
-  }, [authorized, wsId, actorId, isHqWorkspace]);
+  }, [authorized, wsId, actorId, isHqWorkspace, session?.access_token]);
 
   useEffect(() => {
     loadKpis();
@@ -590,6 +631,11 @@ function ManagementWorkspaceGuard({
               CRM &amp; Pipeline ({kpis.activeLeads})
             </button>
             {isHqWorkspace && (
+              <button type="button" className={`mgmt-nav-btn ${activeView === 'bookings' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('bookings')}>
+                Buchungen ({kpis.upcomingBookings})
+              </button>
+            )}
+            {isHqWorkspace && (
               <button type="button" className={`mgmt-nav-btn ${activeView === 'saas' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('saas')}>
                 SaaS &amp; Slots{kpis.openSlotAndAddons > 0 ? ` (${kpis.openSlotAndAddons})` : ''}
               </button>
@@ -691,6 +737,29 @@ function ManagementWorkspaceGuard({
                       <div
                         role="button"
                         tabIndex={0}
+                        aria-label="Gemeinsamen HQ-Buchungskalender öffnen"
+                        className="hover-scale mgmt-card"
+                        onClick={() => setActiveView('bookings')}
+                        onKeyDown={(e) => handleCardKeyDown(e, 'bookings')}
+                      >
+                        <h2 className="mgmt-card-title">HQ-Buchungskalender</h2>
+                        <div className="mgmt-card-box">
+                          <div className="mgmt-row">
+                            <span style={{ color: 'var(--mgmt-muted)' }}>Anstehende Erstgespräche</span>
+                            <strong style={{ color: 'var(--mgmt-blue)' }}>{kpis.upcomingBookings}</strong>
+                          </div>
+                          <div className="mgmt-row">
+                            <span style={{ color: 'var(--mgmt-muted)' }}>Aufteilung Jens / Nico</span>
+                            <strong>{kpis.upcomingBookingsJens} / {kpis.upcomingBookingsNico}</strong>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {isHqWorkspace && (
+                      <div
+                        role="button"
+                        tabIndex={0}
                         aria-label="SaaS-Mandanten, Firmen-Slots und Zusatzpakete öffnen"
                         className={`hover-scale mgmt-card ${kpis.openSlotAndAddons > 0 ? 'mgmt-card-alert' : ''}`}
                         onClick={() => setActiveView('saas')}
@@ -763,6 +832,7 @@ function ManagementWorkspaceGuard({
             {activeView === 'tasks' && <TaskManager onDataChanged={loadKpis} />}
             {activeView === 'finance' && <FinanceAndBillingCenter onDataChanged={loadKpis} />}
             {activeView === 'crm' && <CrmPipelineCenter onDataChanged={loadKpis} />}
+            {activeView === 'bookings' && isHqWorkspace && <HqBookingsCenter onDataChanged={loadKpis} />}
             {activeView === 'saas' && isHqWorkspace && <SaasControlCenter onDataChanged={loadKpis} />}
             {activeView === 'legal' && isHqWorkspace && <LegalDocsManager onDataChanged={loadKpis} />}
             {activeView === 'tech' && isHqWorkspace && <TechControlRoom onDataChanged={loadKpis} />}
