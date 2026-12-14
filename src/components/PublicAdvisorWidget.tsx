@@ -117,19 +117,42 @@ async function invokePublicAdvisor<T>(payload: Record<string, unknown>): Promise
 
   if (error) {
     let serverMsg = '';
+    let statusInfo = '';
     try {
       const ctx = (error as { context?: Response }).context;
-      if (ctx && typeof ctx.json === 'function') {
-        const parsed = await ctx.json();
-        if (parsed && typeof parsed.error === 'string') {
-          serverMsg = parsed.error;
+      if (ctx) {
+        if (typeof ctx.status === 'number' && ctx.status > 0) {
+          statusInfo = `HTTP ${ctx.status}`;
+        }
+        const reader = typeof ctx.clone === 'function' ? ctx.clone() : ctx;
+        if (typeof reader.text === 'function') {
+          const rawText = (await reader.text()).trim();
+          if (rawText) {
+            try {
+              const parsed = JSON.parse(rawText);
+              if (parsed && typeof parsed.error === 'string') {
+                serverMsg = parsed.error;
+              } else if (parsed && typeof parsed.message === 'string') {
+                serverMsg = parsed.message;
+              } else {
+                serverMsg = rawText.slice(0, 180);
+              }
+            } catch {
+              serverMsg = rawText.slice(0, 180);
+            }
+          }
         }
       }
     } catch {
-      // Fallback auf Standard-Fehlermeldung
+      // Fallback unten
     }
+
+    const detail = serverMsg || error.message || '';
+    console.error('[SONAR Berater] Edge-Function-Fehler:', { statusInfo, detail, error });
     throw new Error(
-      serverMsg || 'Der Beratungsdienst ist kurzzeitig nicht erreichbar. Bitte erneut versuchen.',
+      detail
+        ? `${detail}${statusInfo && !detail.includes(statusInfo) ? ` (${statusInfo})` : ''}`
+        : `Der Beratungsdienst ist kurzzeitig nicht erreichbar${statusInfo ? ` (${statusInfo})` : ''}.`,
     );
   }
 
@@ -565,9 +588,10 @@ export default function PublicAdvisorWidget({ currentRoute }: PublicAdvisorWidge
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState('');
 
-  // Termin-Status
+  // Termin-Status (slotsAttempted verhindert Endlos-Reload bei API-Fehlern)
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [slotsLoaded, setSlotsLoaded] = useState(false);
+  const [slotsAttempted, setSlotsAttempted] = useState(false);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState('');
   const [selectedDateKey, setSelectedDateKey] = useState('');
@@ -716,8 +740,9 @@ export default function PublicAdvisorWidget({ currentRoute }: PublicAdvisorWidge
     };
   }, [isOpen]);
 
-  // Live-Slots vom Backend laden
+  // Live-Slots vom Backend laden (einmalig automatisch, danach nur per Klick auf "Aktualisieren")
   const loadSlots = useCallback(async () => {
+    setSlotsAttempted(true);
     setSlotsLoading(true);
     setSlotsError('');
     try {
@@ -743,10 +768,10 @@ export default function PublicAdvisorWidget({ currentRoute }: PublicAdvisorWidge
   }, []);
 
   useEffect(() => {
-    if (isOpen && activeTab === 'booking' && !slotsLoaded && !slotsLoading) {
+    if (isOpen && activeTab === 'booking' && !slotsAttempted && !slotsLoading) {
       loadSlots();
     }
-  }, [isOpen, activeTab, slotsLoaded, slotsLoading, loadSlots]);
+  }, [isOpen, activeTab, slotsAttempted, slotsLoading, loadSlots]);
 
   // Chat-Nachricht senden
   const sendChatMessage = async (textOverride?: string) => {
@@ -846,6 +871,7 @@ export default function PublicAdvisorWidget({ currentRoute }: PublicAdvisorWidge
       setBookingResult(res);
       setSelectedSlotStart('');
       setSlotsLoaded(false);
+      setSlotsAttempted(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Buchung fehlgeschlagen.';
       setBookingError(msg);
