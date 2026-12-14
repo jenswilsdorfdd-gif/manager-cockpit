@@ -1,7 +1,7 @@
 // src/components/PublicAdvisorWidget.tsx
 // SONAR_MANAGERCOCKPIT (sonar-hub.de) – Stufe 3.5 Frontend
 // Öffentliches KI-Beratungs- & Termin-Chat-Widget ("SONAR Berater")
-// Anbindung an Edge Function: sonar-public-advisor (Actions: chat | slots | book)
+// Anbindung an Edge Function: sonar-public-advisor_index (Actions: chat | slots | book)
 // Dynamisches Farbschema: SONAR-Blau (#0F3D6E) auf /, /cockpit, /managercockpit
 //                         SONAR-Grün (#14532D) auf /foerdercockpit
 //                         Markanter Rahmen & CTA immer in SONAR-Orange (#C2410C)
@@ -71,6 +71,7 @@ const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim(
 const SUPABASE_URL = (
   import.meta.env.VITE_SUPABASE_URL || 'https://loyzfkxkuyypgteskxkm.supabase.co'
 ).replace(/\/+$/, '');
+const ADVISOR_FUNCTION_SLUG = 'sonar-public-advisor_index';
 
 const PRODUCT_BY_ROUTE: Record<
   AdvisorProductRoute,
@@ -113,11 +114,10 @@ function groupSlotsByDay(slots: TimeSlot[]): DayGroup[] {
 }
 
 async function invokePublicAdvisor<T>(payload: Record<string, unknown>): Promise<T> {
-  const endpoint = `${SUPABASE_URL}/functions/v1/sonar-public-advisor`;
+  const endpoint = `${SUPABASE_URL}/functions/v1/${ADVISOR_FUNCTION_SLUG}`;
 
-  // Bewusst als CORS-Simple-Request (text/plain, keine Custom-Header):
-  // Umgeht den im Browser blockierten OPTIONS-Preflight und ruft die öffentliche
-  // Edge Function (Verify JWT: AUS) direkt per POST auf; das Backend liest JSON via req.json().
+  // CORS-Simple-Request (text/plain, keine Custom-Header):
+  // Ruft die öffentliche Edge Function (Verify JWT: AUS) direkt ohne OPTIONS-Umweg per POST auf.
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: {
