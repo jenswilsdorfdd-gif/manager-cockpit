@@ -106,20 +106,36 @@ interface FoerderCaseEventRow {
 
 const TIER_LABELS: Record<string, { label: string; priceHint: string; isAlert?: boolean }> = {
   demo: { label: 'DEMO', priceHint: '0 € Test' },
-  bronze: { label: 'BRONZE (1 Firma)', priceHint: '250 € / 125 € Aktion' },
-  silber: { label: 'SILBER (3 Firmen)', priceHint: '450 € / 225 € Aktion' },
-  gold: { label: 'GOLD (10 Firmen)', priceHint: '750 € / 375 € Aktion' },
-  enterprise: { label: 'ENTERPRISE / BYOK', priceHint: 'Individuell' },
+  bronze: { label: 'BRONZE (1 Zugang / 1 Firma)', priceHint: '250 € / 125 € Aktion' },
+  silber: { label: 'SILBER (bis 3 Zugänge / 3 Firmen)', priceHint: '450 € / 225 € Aktion' },
+  gold: { label: 'GOLD (bis 10 Zugänge / 10 Firmen)', priceHint: '750 € / 375 € Aktion' },
+  enterprise: { label: 'ENTERPRISE / BYOK', priceHint: 'ab 24.000 € Setup' },
+  enterprise_byok: { label: 'ENTERPRISE / BYOK', priceHint: 'ab 24.000 € Setup' },
 };
 
 const ADDON_METRIC_LABELS: Record<string, string> = {
-  warroom: '+10 War-Room-Fälle (39 €)',
-  warroom_cases: '+10 War-Room-Fälle (39 €)',
+  warroom: '+10 KI-Tiefenläufe (40 €)',
+  warroom_cases: '+10 KI-Tiefenläufe (40 €)',
   scan: '+100 KI-Scans (15 €)',
   scans: '+100 KI-Scans (15 €)',
-  fax: '+100 Cloud-Fax-Seiten (19 €)',
-  fax_pages: '+100 Cloud-Fax-Seiten (19 €)',
+  fax: '+100 Fax-Seiten (20 €)',
+  fax_pages: '+100 Fax-Seiten (20 €)',
 };
+
+function getAddonDisplayLabel(order: AddonOrderRow): string {
+  const m = String(order.metric || '').toLowerCase();
+  const net = Number(order.price_eur_net || 0);
+  if (m.includes('war')) {
+    return `+10 KI-Tiefenläufe (${(net > 0 ? net : 40).toLocaleString('de-DE')} €)`;
+  }
+  if (m.includes('fax')) {
+    return `+100 Fax-Seiten (${(net > 0 ? net : 20).toLocaleString('de-DE')} €)`;
+  }
+  if (m.includes('scan')) {
+    return `+100 KI-Scans (${(net > 0 ? net : 15).toLocaleString('de-DE')} €)`;
+  }
+  return ADDON_METRIC_LABELS[order.metric] || `+${order.credits_added} ${order.metric}`;
+}
 
 const saasStyles = `
   .sc-wrap { padding: 1.75rem; background: var(--mgmt-surface, #FDFCF9); border: 1px solid var(--mgmt-border, #D6DCE5); border-top: 4px solid var(--mgmt-blue, #0F3D6E); border-radius: 14px; min-height: 74vh; color: var(--mgmt-text, #121722); box-shadow: var(--mgmt-shadow, 0 2px 10px rgba(18,23,34,0.06)); }
@@ -214,8 +230,9 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
 
       const nextTierDrafts: Record<string, { tier: string; promo: boolean }> = {};
       for (const c of cList) {
+        const normalizedTier = c.tier_id === 'enterprise_byok' ? 'enterprise' : (c.tier_id || 'demo');
         nextTierDrafts[c.user_id] = {
-          tier: c.tier_id || 'demo',
+          tier: normalizedTier,
           promo: Boolean(c.promo_50pct_active),
         };
       }
@@ -430,7 +447,9 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
 
   // --- KENNZAHLEN ---
   const paidCockpitCount = cockpitTenants.filter(
-    (c) => !c.is_unlimited && ['bronze', 'silber', 'gold', 'enterprise'].includes(c.tier_id)
+    (c) =>
+      !c.is_unlimited &&
+      ['bronze', 'silber', 'gold', 'enterprise', 'enterprise_byok'].includes(c.tier_id)
   ).length;
   const openSlotTicketCount = tickets.filter(
     (t) =>
@@ -450,6 +469,8 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
         c.scan_grace_unlocked ||
         c.fax_pages_grace_unlocked;
       if (!anyGrace) return false;
+    } else if (tierFilter === 'enterprise') {
+      if (c.tier_id !== 'enterprise' && c.tier_id !== 'enterprise_byok') return false;
     } else if (tierFilter !== 'all' && c.tier_id !== tierFilter) {
       return false;
     }
@@ -476,7 +497,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
             SaaS-Mandanten, Firmen-Slots, Zusatzpakete &amp; Berater-Lizenzen
           </h2>
           <span style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>
-            Zentrale Lizenz-, Kontingent- &amp; Abrechnungs-Steuerung (SONAR Cockpit &amp; Fördercockpit)
+            Zentrale Lizenz-, Kontingent- &amp; Abrechnungs-Steuerung (Setup 3.500 € · +500 € Zusatzfirma · +50 €/Mon. Extra-Zugang · ZUGFeRD EN16931)
           </span>
         </div>
         <button type="button" className="sc-btn" onClick={loadSnapshot}>
@@ -555,7 +576,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
           className={`sc-tab ${subTab === 'addons' ? 'sc-tab-active' : ''}`}
           onClick={() => setSubTab('addons')}
         >
-          Zusatzpakete 39€/15€/19€ ({pendingAddonOrders.length} offen)
+          Zusatzpakete 40€/20€/15€ ({pendingAddonOrders.length} offen)
         </button>
         <button
           type="button"
@@ -620,10 +641,10 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
             <select className="sc-in" value={tierFilter} onChange={(e) => setTierFilter(e.target.value)}>
               <option value="all">Alle Tarife</option>
               <option value="demo">Nur Demo</option>
-              <option value="bronze">Bronze (1 Firma)</option>
-              <option value="silber">Silber (3 Firmen)</option>
-              <option value="gold">Gold (10 Firmen)</option>
-              <option value="enterprise">Enterprise / BYOK</option>
+              <option value="bronze">Bronze (1 Zugang / 1 Firma)</option>
+              <option value="silber">Silber (bis 3 Zugänge / 3 Firmen)</option>
+              <option value="gold">Gold (bis 10 Zugänge / 10 Firmen)</option>
+              <option value="enterprise">Enterprise / BYOK (ab 24.000 €)</option>
               <option value="grace_active">Aktiver 0-€-Kulanzpuffer</option>
             </select>
           </div>
@@ -643,7 +664,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                 c.scan_grace_unlocked ||
                 c.fax_pages_grace_unlocked;
               const draft = tierDrafts[c.user_id] || {
-                tier: c.tier_id || 'demo',
+                tier: c.tier_id === 'enterprise_byok' ? 'enterprise' : (c.tier_id || 'demo'),
                 promo: Boolean(c.promo_50pct_active),
               };
 
@@ -667,7 +688,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                           {isOwnerProtected ? 'HQ OWNER (UNLIMITIERT)' : tierInfo.label}
                         </span>
                         {c.promo_50pct_active && (
-                          <span className="sc-badge">-50% Startvorteil aktiv</span>
+                          <span className="sc-badge">-50% Rabatt (12M Bindung)</span>
                         )}
                         {anyGrace && (
                           <span className="sc-badge sc-badge-alert">0-€-Kulanzpuffer aktiv</span>
@@ -696,10 +717,10 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                           }
                         >
                           <option value="demo">Demo (Test)</option>
-                          <option value="bronze">Bronze (250 € / 1 Firma)</option>
-                          <option value="silber">Silber (450 € / 3 Firmen)</option>
-                          <option value="gold">Gold (750 € / 10 Firmen)</option>
-                          <option value="enterprise">Enterprise / BYOK</option>
+                          <option value="bronze">Bronze (250 € · 1 Zugang)</option>
+                          <option value="silber">Silber (450 € · bis 3 Zugänge)</option>
+                          <option value="gold">Gold (750 € · bis 10 Zugänge)</option>
+                          <option value="enterprise">Enterprise / BYOK (ab 24.000 €)</option>
                         </select>
                         <label
                           style={{
@@ -721,7 +742,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                               }))
                             }
                           />
-                          -50% (6M)
+                          -50% (12M)
                         </label>
                         <button
                           type="button"
@@ -779,7 +800,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
 
                     <div className="sc-meter">
                       <div className="sc-between">
-                        <span style={{ color: 'var(--mgmt-muted, #475569)' }}>War-Room-Fälle:</span>
+                        <span style={{ color: 'var(--mgmt-muted, #475569)' }}>KI-Tiefenläufe:</span>
                         <strong>
                           {isOwnerProtected
                             ? `${c.warroom_used} / ∞`
@@ -823,7 +844,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
 
                     <div className="sc-meter">
                       <div className="sc-between">
-                        <span style={{ color: 'var(--mgmt-muted, #475569)' }}>Cloud-Fax-Seiten:</span>
+                        <span style={{ color: 'var(--mgmt-muted, #475569)' }}>Fax-Seiten:</span>
                         <strong>
                           {isOwnerProtected
                             ? `${c.fax_pages_used} / ∞`
@@ -941,9 +962,9 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
         <>
           <div className="sc-between" style={{ marginBottom: '1rem' }}>
             <div style={{ fontSize: '0.83rem', color: 'var(--mgmt-muted, #475569)' }}>
-              Verbindlicher 3er-Katalog: <strong style={{ color: 'var(--mgmt-text, #121722)' }}>+10 Fälle = 39 €</strong> ·{' '}
-              <strong style={{ color: 'var(--mgmt-text, #121722)' }}>+100 KI-Scans = 15 €</strong> ·{' '}
-              <strong style={{ color: 'var(--mgmt-text, #121722)' }}>+100 Cloud-Fax-Seiten = 19 €</strong> (netto)
+              Verbindlicher 3er-Katalog: <strong style={{ color: 'var(--mgmt-text, #121722)' }}>+10 KI-Tiefenläufe = 40 €</strong> ·{' '}
+              <strong style={{ color: 'var(--mgmt-text, #121722)' }}>+100 Fax-Seiten = 20 €</strong> ·{' '}
+              <strong style={{ color: 'var(--mgmt-text, #121722)' }}>+100 KI-Scans = 15 €</strong> (netto, Abrechnung zum 1. des Folgemonats per ZUGFeRD EN16931)
             </div>
             <select
               className="sc-in"
@@ -991,7 +1012,7 @@ export default function SaasControlCenter({ onDataChanged }: { onDataChanged?: (
                       <div>
                         <div style={{ display: 'flex', gap: '0.55rem', alignItems: 'center', flexWrap: 'wrap' }}>
                           <strong style={{ color: 'var(--mgmt-text, #121722)' }}>
-                            {ADDON_METRIC_LABELS[a.metric] || `+${a.credits_added} ${a.metric}`}
+                            {getAddonDisplayLabel(a)}
                           </strong>
                           <span
                             className={`sc-badge ${isPending ? 'sc-badge-alert' : ''}`}
