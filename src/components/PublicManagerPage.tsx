@@ -414,7 +414,7 @@ export default function PublicManagerPage({ onNavigate }: PublicManagerPageProps
                 marginBottom: '6px',
               }}
             >
-              100 % glatte B2B-Nettopreise • Hetzner-Prinzip (ZUGFeRD EN16931)
+              100 % glatte B2B-Nettopreise • Nachträgliche ZUGFeRD-E-Rechnung (EN16931)
             </div>
             <h2
               id="sonar-manager-pricing-heading"
