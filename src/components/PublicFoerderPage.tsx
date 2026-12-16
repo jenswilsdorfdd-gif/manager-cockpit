@@ -460,7 +460,7 @@ export default function PublicFoerderPage({ onNavigate }: PublicFoerderPageProps
               id="sonar-foerder-pricing-heading"
               style={{ fontSize: '28px', fontWeight: 800, marginBottom: '6px' }}
             >
-              Das SONAR Fördercockpit als eigene SaaS-Kanzleilösung (Hetzner-Prinzip)
+              Das SONAR Fördercockpit als eigene SaaS-Kanzleilösung
             </h2>
             <p style={{ fontSize: '15.5px', fontWeight: 600, color: FOERDER_PALETTE.greenMid }}>
               Geförderte Betriebe nutzen das Mandantenportal im Rahmen ihres Beratungsprojekts
