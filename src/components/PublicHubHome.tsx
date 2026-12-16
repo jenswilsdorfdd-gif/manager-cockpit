@@ -581,7 +581,7 @@ export default function PublicHubHome({ onNavigate }: PublicHubHomeProps) {
               id="sonar-home-pricing-heading"
               style={{ fontSize: '28px', fontWeight: 800, marginBottom: '8px' }}
             >
-              Transparente Konditionen nach dem Hetzner-Prinzip – ohne versteckte Kostenfallen
+              Transparente Konditionen – ohne versteckte Kostenfallen
             </h2>
             <p style={{ fontSize: '15.5px', fontWeight: 600, color: SONAR_PALETTE.navyMid }}>
               Einmal schlüsselfertig in 10 Tagen eingerichtet, monatlich erst nachträglich zum 1. des
