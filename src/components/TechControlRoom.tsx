@@ -342,6 +342,37 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
     }
   };
 
+  // 1-Klick-JSON-Download der Prüfdetails eines System-Check-up-Protokolls (Stufe 1.4j)
+  const handleDownloadCheckupJson = (log: SystemCheckLogRow) => {
+    try {
+      const payload = {
+        protocol_number: log.protocol_number,
+        created_at: log.created_at,
+        trigger_mode: log.trigger_mode,
+        overall_status: log.overall_status,
+        duration_ms: log.duration_ms,
+        summary_text: log.summary_text,
+        checks: log.checks_detail,
+        self_healing: log.self_healing_actions,
+      };
+      const jsonString = JSON.stringify(payload, null, 2);
+      const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const safeProto = String(log.protocol_number || log.id || 'checkup')
+        .replace(/[^a-zA-Z0-9_-]/g, '_');
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `pruefdetails_${safeProto}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setFeedbackMsg(`Prüfdetails als pruefdetails_${safeProto}.json heruntergeladen.`);
+    } catch (err: unknown) {
+      setErrorMsg(errMsg(err, 'JSON-Download der Prüfdetails fehlgeschlagen.'));
+    }
+  };
+
   const latest = logs[0] || null;
   const totalAutoHealed = logs.reduce((s, l) => s + Number(l.auto_healed_count || 0), 0);
   const unreachableDeployments = deployments.filter((d) => d.drift_status === 'unreachable');
@@ -693,9 +724,19 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
                       </span>
                       {log.alert_task_id && <span className="tc-badge">Auto-Task im HQ</span>}
                     </div>
-                    <button type="button" className="tc-chip" onClick={() => setExpandedLogId(isOpen ? null : log.id)}>
-                      {isOpen ? 'Details schließen' : 'Prüfdetails'}
-                    </button>
+                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="tc-chip tc-chip-pri"
+                        onClick={() => handleDownloadCheckupJson(log)}
+                        title="Vollständige Prüfdetails als JSON-Datei herunterladen"
+                      >
+                        JSON laden
+                      </button>
+                      <button type="button" className="tc-chip" onClick={() => setExpandedLogId(isOpen ? null : log.id)}>
+                        {isOpen ? 'Details schließen' : 'Prüfdetails'}
+                      </button>
+                    </div>
                   </div>
                   <div style={{ fontSize: '0.88rem', color: 'var(--mgmt-text, #121722)' }}>{log.summary_text}</div>
                   {isOpen && (
