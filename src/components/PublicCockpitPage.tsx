@@ -121,7 +121,7 @@ const TIERS = [
     highlight: false,
     items: [
       'Bis zu 3 Zugänge inklusive (+50 €/Mon. je Extra-Zugang)',
-      'Bis zu 3 eigene Betriebe / Firmen',
+      'Bis zu 3 eigene Betriebe / Firmen (+500 € Setup je Zusatzfirma)',
       'Bis zu 8 Mitarbeiter-Postfächer',
       '40 KI-Tiefenläufe / Monat (volle Dual-KI)',
       '400 KI-Scans / Monat (Dokumente & Mails)',
@@ -138,7 +138,7 @@ const TIERS = [
     highlight: false,
     items: [
       'Bis zu 10 Zugänge inklusive (+50 €/Mon. je Extra-Zugang)',
-      'Bis zu 10 eigene Betriebe / Gesellschaften',
+      'Bis zu 10 eigene Betriebe / Gesellschaften (+500 € Setup je Zusatzfirma)',
       'Bis zu 20 Mitarbeiter-Postfächer',
       '80 KI-Tiefenläufe / Monat (volle Dual-KI)',
       '800 KI-Scans / Monat (Dokumente & Mails)',
@@ -663,7 +663,7 @@ export default function PublicCockpitPage({ onNavigate }: PublicCockpitPageProps
                 marginBottom: '6px',
               }}
             >
-              100 % glatte B2B-Nettopreise • Hetzner-Prinzip (ZUGFeRD EN16931)
+              100 % glatte B2B-Nettopreise • Nachträgliche ZUGFeRD-E-Rechnung (EN16931)
             </div>
             <h2
               id="sonar-cockpit-pricing-heading"
