@@ -47,6 +47,34 @@ interface AuditLogEntry {
   created_at: string;
 }
 
+interface AiCostSummaryRow {
+  user_id: string | null;
+  billing_period: string;
+  organ: string;
+  calls_total: number;
+  calls_byok: number;
+  calls_failover: number;
+  calls_rollback: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  total_cost_eur: number;
+  scans_charged: number;
+  warroom_charged: number;
+}
+
+function getCurrentBerlinPeriod(): string {
+  try {
+    return new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Berlin',
+      year: 'numeric',
+      month: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 7);
+  }
+}
+
 interface DeploymentSummaryItem {
   service_key: string;
   organ_name: string;
@@ -163,7 +191,11 @@ function errMsg(err: unknown, fallback: string): string {
 
 export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () => void }) {
   const { isHqWorkspace, actorId, actorEmail, actorName } = useManagement();
-  const [subTab, setSubTab] = useState<'checkups' | 'security' | 'organs' | 'radar_audit'>('checkups');
+  const [subTab, setSubTab] = useState<'checkups' | 'security' | 'ai_costs' | 'organs' | 'radar_audit'>('checkups');
+  const [costPeriod, setCostPeriod] = useState<string>(() => getCurrentBerlinPeriod());
+  const [aiCostRows, setAiCostRows] = useState<AiCostSummaryRow[]>([]);
+  const [aiCostLoading, setAiCostLoading] = useState<boolean>(false);
+  const [aiCostError, setAiCostError] = useState<string | null>(null);
   const [logs, setLogs] = useState<SystemCheckLogRow[]>([]);
   const [techTickets, setTechTickets] = useState<TechAlertTicket[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
@@ -252,9 +284,53 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
     }
   }, [isHqWorkspace]);
 
+  const loadAiCosts = useCallback(
+    async (periodOverride?: string) => {
+      if (!isHqWorkspace) return;
+      const targetPeriod = (periodOverride ?? costPeriod).trim() || getCurrentBerlinPeriod();
+      setAiCostLoading(true);
+      setAiCostError(null);
+      try {
+        const { data, error } = await supabase.rpc('hq_get_ai_cost_summary', {
+          p_billing_period: targetPeriod,
+        });
+        if (error) throw error;
+        const rows = Array.isArray(data)
+          ? data.map((r: Record<string, unknown>) => ({
+              user_id: r.user_id ? String(r.user_id) : null,
+              billing_period: String(r.billing_period || targetPeriod),
+              organ: String(r.organ || 'cockpit'),
+              calls_total: Number(r.calls_total || 0),
+              calls_byok: Number(r.calls_byok || 0),
+              calls_failover: Number(r.calls_failover || 0),
+              calls_rollback: Number(r.calls_rollback || 0),
+              input_tokens: Number(r.input_tokens || 0),
+              output_tokens: Number(r.output_tokens || 0),
+              cache_read_tokens: Number(r.cache_read_tokens || 0),
+              total_cost_eur: Number(r.total_cost_eur || 0),
+              scans_charged: Number(r.scans_charged || 0),
+              warroom_charged: Number(r.warroom_charged || 0),
+            }))
+          : [];
+        setAiCostRows(rows);
+      } catch (err: unknown) {
+        setAiCostError(errMsg(err, 'KI-Kostenbuch konnte nicht geladen werden.'));
+      } finally {
+        setAiCostLoading(false);
+      }
+    },
+    [isHqWorkspace, costPeriod]
+  );
+
   useEffect(() => {
     loadTechState();
   }, [loadTechState]);
+
+  useEffect(() => {
+    if (isHqWorkspace && subTab === 'ai_costs') {
+      loadAiCosts(costPeriod);
+    }
+  }, [isHqWorkspace, subTab, costPeriod, loadAiCosts]);
 
   if (!isHqWorkspace) {
     return (
@@ -379,6 +455,15 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
   const driftedDeployments = deployments.filter((d) => d.drift_status === 'drift_detected');
   const syncedDeploymentsCount = deployments.filter((d) => d.drift_status === 'synced').length;
   const deploymentAlertCount = unreachableDeployments.length + driftedDeployments.length;
+  const aiTotalCostEur = aiCostRows.reduce((s, r) => s + r.total_cost_eur, 0);
+  const aiTotalCalls = aiCostRows.reduce((s, r) => s + r.calls_total, 0);
+  const aiTotalFailovers = aiCostRows.reduce((s, r) => s + r.calls_failover, 0);
+  const aiTotalRollbacks = aiCostRows.reduce((s, r) => s + r.calls_rollback, 0);
+  const aiTotalInputTokens = aiCostRows.reduce((s, r) => s + r.input_tokens, 0);
+  const aiTotalOutputTokens = aiCostRows.reduce((s, r) => s + r.output_tokens, 0);
+  const aiTotalCacheTokens = aiCostRows.reduce((s, r) => s + r.cache_read_tokens, 0);
+  const aiTotalScansCharged = aiCostRows.reduce((s, r) => s + r.scans_charged, 0);
+  const aiTotalWarroomCharged = aiCostRows.reduce((s, r) => s + r.warroom_charged, 0);
 
   return (
     <div className={`fade-in tc-wrap ${isDefconLocked ? 'tc-wrap-alert' : ''}`}>
@@ -588,6 +673,13 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
         </button>
         <button
           type="button"
+          className={`tc-tab ${subTab === 'ai_costs' ? 'tc-tab-active' : ''}`}
+          onClick={() => setSubTab('ai_costs')}
+        >
+          KI-Kostenbuch ({costPeriod})
+        </button>
+        <button
+          type="button"
           className={`tc-tab ${subTab === 'organs' ? 'tc-tab-active' : ''}`}
           onClick={() => setSubTab('organs')}
         >
@@ -760,6 +852,236 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
             })}
           </div>
         )
+      ) : subTab === 'ai_costs' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="tc-card">
+            <div className="tc-between">
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--mgmt-blue, #0F3D6E)' }}>
+                  Internes KI-Kostenbuch pro Mandant (Stufe 4.8)
+                </h3>
+                <div style={{ fontSize: '0.78rem', color: 'var(--mgmt-muted, #475569)', marginTop: '0.2rem' }}>
+                  Strikte HQ-Ansicht (nur Jens &amp; Nico). Zeigt reale API-Token-Kosten in EUR gegen abgerechnete Einheiten – Kunden sehen diese Rohkosten niemals.
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                <label
+                  htmlFor="tc-ai-cost-period"
+                  style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--mgmt-muted, #475569)' }}
+                >
+                  Abrechnungsmonat:
+                </label>
+                <input
+                  id="tc-ai-cost-period"
+                  type="month"
+                  value={costPeriod}
+                  onChange={(e) => setCostPeriod(e.target.value)}
+                  style={{
+                    padding: '0.4rem 0.65rem',
+                    borderRadius: '8px',
+                    border: '1px solid var(--mgmt-border, #D6DCE5)',
+                    background: 'var(--mgmt-surface, #FDFCF9)',
+                    color: 'var(--mgmt-text, #121722)',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                  }}
+                />
+                <button
+                  type="button"
+                  className="tc-btn"
+                  disabled={aiCostLoading}
+                  onClick={() => loadAiCosts(costPeriod)}
+                >
+                  {aiCostLoading ? 'Lädt...' : 'Aktualisieren'}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="tc-kpis" style={{ margin: 0 }}>
+            <div className="tc-kpi">
+              <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700 }}>
+                API-Kosten ({costPeriod})
+              </div>
+              <div style={{ fontSize: '1.28rem', fontWeight: 800, color: 'var(--mgmt-blue, #0F3D6E)', marginTop: '0.2rem' }}>
+                {aiTotalCostEur.toLocaleString('de-DE', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} €
+              </div>
+            </div>
+            <div className={`tc-kpi ${aiTotalRollbacks > 0 ? 'tc-kpi-alert' : ''}`}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700 }}>
+                Aufrufe (Failover / Rollback)
+              </div>
+              <div
+                style={{
+                  fontSize: '1.25rem',
+                  fontWeight: 800,
+                  color: aiTotalRollbacks > 0 ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)',
+                  marginTop: '0.2rem',
+                }}
+              >
+                {aiTotalCalls} ({aiTotalFailovers} / {aiTotalRollbacks})
+              </div>
+            </div>
+            <div className="tc-kpi">
+              <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700 }}>
+                Tokens (In / Out / Cache)
+              </div>
+              <div style={{ fontSize: '0.96rem', fontWeight: 800, color: 'var(--mgmt-text, #121722)', marginTop: '0.32rem' }}>
+                {aiTotalInputTokens.toLocaleString('de-DE')} / {aiTotalOutputTokens.toLocaleString('de-DE')} /{' '}
+                {aiTotalCacheTokens.toLocaleString('de-DE')}
+              </div>
+            </div>
+            <div className="tc-kpi">
+              <div style={{ fontSize: '0.72rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700 }}>
+                Berechnet (Scans / War-Room)
+              </div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--mgmt-blue, #0F3D6E)', marginTop: '0.2rem' }}>
+                {aiTotalScansCharged} / {aiTotalWarroomCharged}
+              </div>
+            </div>
+          </div>
+
+          {aiCostError && (
+            <div
+              role="alert"
+              style={{
+                padding: '0.75rem 1rem',
+                borderRadius: '10px',
+                background: 'var(--mgmt-orange-soft, #FFF7ED)',
+                border: '1px solid var(--mgmt-orange, #C2410C)',
+                color: 'var(--mgmt-orange, #C2410C)',
+                fontSize: '0.84rem',
+                fontWeight: 600,
+              }}
+            >
+              {aiCostError}
+            </div>
+          )}
+
+          {aiCostLoading ? (
+            <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--mgmt-muted, #475569)' }}>
+              Lade KI-Kostenbuch für {costPeriod}...
+            </div>
+          ) : aiCostRows.length === 0 ? (
+            <div
+              style={{
+                padding: '2rem',
+                textAlign: 'center',
+                color: 'var(--mgmt-muted, #475569)',
+                background: 'var(--mgmt-bg, #F4F3EE)',
+                border: '1px solid var(--mgmt-border, #D6DCE5)',
+                borderRadius: '12px',
+              }}
+            >
+              Für {costPeriod} liegen noch keine Einträge in public.tenant_ai_token_ledger vor.
+            </div>
+          ) : (
+            <div
+              style={{
+                overflowX: 'auto',
+                borderRadius: '12px',
+                border: '1px solid var(--mgmt-border, #D6DCE5)',
+                background: 'var(--mgmt-surface, #FDFCF9)',
+              }}
+            >
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem', minWidth: '780px' }}>
+                <thead>
+                  <tr
+                    style={{
+                      background: 'var(--mgmt-bg, #F4F3EE)',
+                      borderBottom: '1px solid var(--mgmt-border, #D6DCE5)',
+                      color: 'var(--mgmt-muted, #475569)',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <th style={{ padding: '0.68rem 0.85rem' }}>Mandant (User-ID)</th>
+                    <th style={{ padding: '0.68rem 0.7rem' }}>Organ</th>
+                    <th style={{ padding: '0.68rem 0.7rem', textAlign: 'right' }}>Aufrufe</th>
+                    <th style={{ padding: '0.68rem 0.7rem', textAlign: 'right' }}>BYOK</th>
+                    <th style={{ padding: '0.68rem 0.7rem', textAlign: 'right' }}>Failover / Rollb.</th>
+                    <th style={{ padding: '0.68rem 0.7rem', textAlign: 'right' }}>Input / Output / Cache</th>
+                    <th style={{ padding: '0.68rem 0.7rem', textAlign: 'right' }}>Scans / WR</th>
+                    <th style={{ padding: '0.68rem 0.85rem', textAlign: 'right' }}>Kosten (EUR)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {aiCostRows.map((row, idx) => {
+                    const isOwner = row.user_id === 'ea175141-2c03-4f93-ba1b-392570229cb2';
+                    const shortUid = row.user_id
+                      ? isOwner
+                        ? 'Owner (Jens)'
+                        : `${row.user_id.slice(0, 8)}...`
+                      : 'System';
+                    return (
+                      <tr
+                        key={`${row.user_id || 'sys'}_${row.organ}_${idx}`}
+                        style={{ borderBottom: '1px solid var(--mgmt-border, #D6DCE5)' }}
+                      >
+                        <td
+                          style={{
+                            padding: '0.65rem 0.85rem',
+                            fontFamily: isOwner ? 'inherit' : 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                            fontWeight: isOwner ? 700 : 500,
+                            color: 'var(--mgmt-text, #121722)',
+                          }}
+                          title={row.user_id || 'System'}
+                        >
+                          {shortUid}
+                        </td>
+                        <td style={{ padding: '0.65rem 0.7rem' }}>
+                          <span className="tc-badge">{row.organ}</span>
+                        </td>
+                        <td style={{ padding: '0.65rem 0.7rem', textAlign: 'right', fontWeight: 700 }}>
+                          {row.calls_total}
+                        </td>
+                        <td style={{ padding: '0.65rem 0.7rem', textAlign: 'right' }}>{row.calls_byok}</td>
+                        <td
+                          style={{
+                            padding: '0.65rem 0.7rem',
+                            textAlign: 'right',
+                            color: row.calls_rollback > 0 ? 'var(--mgmt-orange, #C2410C)' : 'inherit',
+                            fontWeight: row.calls_rollback > 0 ? 700 : 400,
+                          }}
+                        >
+                          {row.calls_failover} / {row.calls_rollback}
+                        </td>
+                        <td
+                          style={{
+                            padding: '0.65rem 0.7rem',
+                            textAlign: 'right',
+                            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                            fontSize: '0.76rem',
+                          }}
+                        >
+                          {row.input_tokens.toLocaleString('de-DE')} / {row.output_tokens.toLocaleString('de-DE')} /{' '}
+                          {row.cache_read_tokens.toLocaleString('de-DE')}
+                        </td>
+                        <td style={{ padding: '0.65rem 0.7rem', textAlign: 'right' }}>
+                          {row.scans_charged} / {row.warroom_charged}
+                        </td>
+                        <td
+                          style={{
+                            padding: '0.65rem 0.85rem',
+                            textAlign: 'right',
+                            fontWeight: 800,
+                            color: 'var(--mgmt-blue, #0F3D6E)',
+                            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                          }}
+                        >
+                          {row.total_cost_eur.toLocaleString('de-DE', {
+                            minimumFractionDigits: 4,
+                            maximumFractionDigits: 4,
+                          })}{' '}
+                          €
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       ) : subTab === 'organs' ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '0.9rem' }}>
           {ORGAN_REGISTRY.map((org) => (
