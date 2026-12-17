@@ -208,7 +208,7 @@ export default function QmControlPanel({ onDataChanged, onFeedback, onError }: Q
           actor_id: actorId,
           actor_email: actorEmail || null,
           actor_name: actorName || null,
-          domain: 'qm',
+          domain: 'tech',
           action,
           entity_type: 'qm_engine',
           summary,
