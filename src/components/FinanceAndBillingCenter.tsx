@@ -4,6 +4,11 @@
 import { useState, useEffect, useCallback, useMemo, type FormEvent } from 'react';
 import { supabase } from '../supabase';
 import { HQ_WORKSPACE_ID, useManagement } from '../lib/managementContext';
+import {
+  downloadUsageStatementCsv,
+  openUsageStatementPrintView,
+  type BillingUsageStatement,
+} from '../lib/usageStatementExport';
 
 export interface BillingLineItem {
   id: string;
@@ -21,6 +26,7 @@ export interface SonarBillingDocument {
   source_organ: string;
   source_vorgang_id: string | null;
   source_firma_id: string | null;
+  customer_user_id?: string | null;
   doc_category: string;
   rechnungs_typ: string;
   rechnungs_art: string;
@@ -385,6 +391,8 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
   // Stufe 6.1c: Monatsrechnungslauf (Dauerauftrag ohne Stripe) & Bank-CSV-Abgleich
   const [billingPeriod, setBillingPeriod] = useState(() => new Date().toISOString().slice(0, 7));
   const [runningMonthlyBilling, setRunningMonthlyBilling] = useState(false);
+  // Stufe 4.8 Teil 3: Ladezustand für Einzelnachweis-Beilage (PDF / CSV)
+  const [statementBusyDocId, setStatementBusyDocId] = useState<string | null>(null);
   const [showProfilePanel, setShowProfilePanel] = useState(false);
   const [profileForm, setProfileForm] = useState({
     seller_name: '',
@@ -596,6 +604,79 @@ export default function FinanceAndBillingCenter({ onDataChanged }: { onDataChang
       setErrorMsg(getErrMsg(err, 'Monatsrechnungslauf fehlgeschlagen.'));
     } finally {
       setRunningMonthlyBilling(false);
+    }
+  };
+
+  // Stufe 4.8 Teil 3: Optionale kundenfähige Einzelnachweis-Beilage (PDF-Druckansicht oder 1-Klick-CSV)
+  const handleExportUsageStatement = async (doc: SonarBillingDocument, mode: 'print' | 'csv') => {
+    if (statementBusyDocId) return;
+    setStatementBusyDocId(doc.id);
+    setErrorMsg(null);
+    setFeedbackMsg(null);
+
+    try {
+      const { data, error } = await supabase.rpc('hq_get_billing_usage_statement', {
+        p_doc_id: doc.id,
+      });
+      if (error) throw error;
+
+      const statement = data as BillingUsageStatement | null;
+      if (!statement || !statement.available) {
+        setFeedbackMsg(
+          statement?.reason ||
+            `Für Beleg ${doc.rechnungs_nummer} ist kein SaaS-Einzelnachweis zugeordnet.`
+        );
+        return;
+      }
+
+      const entriesCount = Array.isArray(statement.entries) ? statement.entries.length : 0;
+      const addonsCount = Array.isArray(statement.addons) ? statement.addons.length : 0;
+      const docMeta = {
+        rechnungs_nummer: doc.rechnungs_nummer,
+        rechnungs_datum: doc.rechnungs_datum,
+        kunde_name: doc.kunde_name,
+        kunden_nummer: doc.kunden_nummer,
+        seller_name: billingProfile?.seller_name || activeWorkspace?.name || 'SONAR HQ',
+        billing_period_key: doc.billing_period_key,
+      };
+
+      if (mode === 'csv') {
+        if (entriesCount === 0) {
+          setFeedbackMsg(
+            `Einzelnachweis ${doc.rechnungs_nummer} (${statement.billing_period}): 0 KI-Einzelvorgänge im Zeitraum – kein CSV-Export erforderlich.`
+          );
+          return;
+        }
+        downloadUsageStatementCsv(statement, docMeta);
+        setFeedbackMsg(
+          `Einzelnachweis-CSV für ${doc.rechnungs_nummer} (${statement.billing_period}) heruntergeladen (${entriesCount} Vorgänge).`
+        );
+        await logAudit(
+          'billing',
+          'export_usage_statement_csv',
+          doc.id,
+          `Einzelnachweis-CSV zu ${doc.rechnungs_nummer} (${statement.billing_period}, ${entriesCount} Vorgänge) exportiert`
+        );
+      } else {
+        const opened = openUsageStatementPrintView(statement, docMeta);
+        if (!opened) {
+          setErrorMsg('Popup wurde vom Browser blockiert – bitte Popups für das Managercockpit erlauben.');
+          return;
+        }
+        setFeedbackMsg(
+          `Einzelnachweis-Beilage zu ${doc.rechnungs_nummer} (${statement.billing_period}) geöffnet (${entriesCount} Vorgänge, ${addonsCount} Zusatzpakete).`
+        );
+        await logAudit(
+          'billing',
+          'open_usage_statement_print',
+          doc.id,
+          `Einzelnachweis-Beilage zu ${doc.rechnungs_nummer} (${statement.billing_period}) geöffnet`
+        );
+      }
+    } catch (err: unknown) {
+      setErrorMsg(getErrMsg(err, 'Einzelnachweis konnte nicht geladen werden.'));
+    } finally {
+      setStatementBusyDocId(null);
     }
   };
 
@@ -2111,6 +2192,8 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
             {filteredDocs.map((doc) => {
               const isPaid = String(doc.zahlungs_status).toLowerCase() === 'bezahlt';
               const isOffer = doc.doc_category === 'angebot';
+              const hasUsageStatement = !isOffer && Boolean(doc.customer_user_id || doc.billing_period_key);
+              const isStatementBusy = statementBusyDocId === doc.id;
               return (
                 <div
                   key={doc.id}
@@ -2209,6 +2292,28 @@ USt-IdNr.: ${escapeXml(doc.kunde_ust_id)}` : ''}</div>
                         >
                           ZUGFeRD-XML
                         </button>
+                      )}
+                      {hasUsageStatement && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isStatementBusy}
+                            className="fb-chip"
+                            onClick={() => handleExportUsageStatement(doc, 'print')}
+                            title="Optionale Einzelnachweis-Beilage (KI-Nutzung & Zusatzpakete) als druckfertige PDF-Anlage öffnen"
+                          >
+                            {isStatementBusy ? 'Lädt...' : 'Einzelnachweis (PDF)'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isStatementBusy}
+                            className="fb-chip"
+                            onClick={() => handleExportUsageStatement(doc, 'csv')}
+                            title="Einzelnachweis-Beilage als 1-Klick-CSV exportieren"
+                          >
+                            Nachweis-CSV
+                          </button>
+                        </>
                       )}
                       {isOffer ? (
                         <button
