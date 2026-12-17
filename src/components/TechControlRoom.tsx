@@ -1,5 +1,5 @@
 // src/components/TechControlRoom.tsx
-// Flügel B: Technische Leitwarte, 7-Säulen-Diagnose, DEFCON, Deployment-Drift & Organ-Registry
+// Flügel B: Technische Leitwarte, 7-Säulen-Diagnose, QM-/ISMS-Engine, DEFCON, Deployment-Drift & Organ-Registry
 // im Papier-Weiß- / Schiefer-Dark- & 3-Farben-Design (0 Emojis)
 
 import { useState, useEffect, useCallback } from 'react';
@@ -7,6 +7,7 @@ import { supabase } from '../supabase';
 import { HQ_WORKSPACE_ID, useManagement } from '../lib/managementContext';
 import AiUpdateRadarPanel from './AiUpdateRadarPanel';
 import SecurityDefensePanel from './SecurityDefensePanel';
+import QmControlPanel from './QmControlPanel';
 
 interface SystemCheckLogRow {
   id: string;
@@ -191,7 +192,7 @@ function errMsg(err: unknown, fallback: string): string {
 
 export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () => void }) {
   const { isHqWorkspace, actorId, actorEmail, actorName } = useManagement();
-  const [subTab, setSubTab] = useState<'checkups' | 'security' | 'ai_costs' | 'organs' | 'radar_audit'>('checkups');
+  const [subTab, setSubTab] = useState<'checkups' | 'qm' | 'security' | 'ai_costs' | 'organs' | 'radar_audit'>('checkups');
   const [costPeriod, setCostPeriod] = useState<string>(() => getCurrentBerlinPeriod());
   const [aiCostRows, setAiCostRows] = useState<AiCostSummaryRow[]>([]);
   const [aiCostLoading, setAiCostLoading] = useState<boolean>(false);
@@ -201,6 +202,8 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
   const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
   const [deployments, setDeployments] = useState<DeploymentSummaryItem[]>([]);
   const [openRadarCount, setOpenRadarCount] = useState<number>(0);
+  const [openQmRunsCount, setOpenQmRunsCount] = useState<number>(0);
+  const [escalatedQmL2Count, setEscalatedQmL2Count] = useState<number>(0);
   const [isDefconLocked, setIsDefconLocked] = useState<boolean>(false);
   const [defconReason, setDefconReason] = useState<string | null>(null);
   const [activeQuarantineCount, setActiveQuarantineCount] = useState<number>(0);
@@ -218,36 +221,56 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [logsRes, ticketsRes, auditRes, radarCountRes, lockRes, quarCountRes, secSnapRes] =
-        await Promise.all([
-          supabase.from('system_check_logs').select('*').order('created_at', { ascending: false }).limit(25),
-          supabase
-            .from('support_tickets')
-            .select('id, subject, ticket_type, status, created_at')
-            .not('status', 'in', '("closed","resolved")')
-            .order('created_at', { ascending: false })
-            .limit(30),
-          supabase
-            .from('management_audit_log')
-            .select('id, actor_email, actor_name, domain, action, summary, created_at')
-            .eq('workspace_id', HQ_WORKSPACE_ID)
-            .order('created_at', { ascending: false })
-            .limit(40),
-          supabase
-            .from('ai_update_radar_items')
-            .select('id', { count: 'exact', head: true })
-            .not('status', 'in', '("umgesetzt","ignoriert")'),
-          supabase
-            .from('sonar_security_lockdown_state')
-            .select('is_locked_down, reason')
-            .eq('id', 'global')
-            .maybeSingle(),
-          supabase
-            .from('sonar_tenant_quarantine')
-            .select('id', { count: 'exact', head: true })
-            .eq('is_quarantined', true),
-          supabase.rpc('hq_get_security_defense_snapshot'),
-        ]);
+      const [
+        logsRes,
+        ticketsRes,
+        auditRes,
+        radarCountRes,
+        lockRes,
+        quarCountRes,
+        secSnapRes,
+        qmOpenRes,
+        qmL2Res,
+      ] = await Promise.all([
+        supabase.from('system_check_logs').select('*').order('created_at', { ascending: false }).limit(25),
+        supabase
+          .from('support_tickets')
+          .select('id, subject, ticket_type, status, created_at')
+          .not('status', 'in', '("closed","resolved")')
+          .order('created_at', { ascending: false })
+          .limit(30),
+        supabase
+          .from('management_audit_log')
+          .select('id, actor_email, actor_name, domain, action, summary, created_at')
+          .eq('workspace_id', HQ_WORKSPACE_ID)
+          .order('created_at', { ascending: false })
+          .limit(40),
+        supabase
+          .from('ai_update_radar_items')
+          .select('id', { count: 'exact', head: true })
+          .not('status', 'in', '("umgesetzt","ignoriert")'),
+        supabase
+          .from('sonar_security_lockdown_state')
+          .select('is_locked_down, reason')
+          .eq('id', 'global')
+          .maybeSingle(),
+        supabase
+          .from('sonar_tenant_quarantine')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_quarantined', true),
+        supabase.rpc('hq_get_security_defense_snapshot'),
+        supabase
+          .from('qm_check_runs')
+          .select('id', { count: 'exact', head: true })
+          .eq('workspace_id', HQ_WORKSPACE_ID)
+          .not('status', 'in', '("completed_ok","completed_with_errors")'),
+        supabase
+          .from('qm_check_runs')
+          .select('id', { count: 'exact', head: true })
+          .eq('workspace_id', HQ_WORKSPACE_ID)
+          .gte('escalation_level', 2)
+          .not('status', 'in', '("completed_ok","completed_with_errors")'),
+      ]);
 
       if (logsRes.error) throw logsRes.error;
       setLogs((logsRes.data as SystemCheckLogRow[]) || []);
@@ -264,6 +287,8 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       );
       setAuditEntries((auditRes.data as AuditLogEntry[]) || []);
       setOpenRadarCount(radarCountRes.error ? 0 : Number(radarCountRes.count || 0));
+      setOpenQmRunsCount(qmOpenRes.error ? 0 : Number(qmOpenRes.count || 0));
+      setEscalatedQmL2Count(qmL2Res.error ? 0 : Number(qmL2Res.count || 0));
       setIsDefconLocked(!lockRes.error && Boolean(lockRes.data?.is_locked_down));
       setDefconReason(!lockRes.error && lockRes.data?.reason ? String(lockRes.data.reason) : null);
       setActiveQuarantineCount(quarCountRes.error ? 0 : Number(quarCountRes.count || 0));
@@ -340,7 +365,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
           Flügel B ist exklusiv für das SONAR HQ reserviert
         </h2>
         <p style={{ color: 'var(--mgmt-muted, #475569)', marginTop: '0.75rem' }}>
-          System-Diagnose, DEFCON-Notfallschalter, Organ-Registry und KI-/Infrastruktur-Überwachung sind nur im HQ-Workspace sichtbar.
+          System-Diagnose, QM-/ISMS-Engine, DEFCON-Notfallschalter, Organ-Registry und KI-/Infrastruktur-Überwachung sind nur im HQ-Workspace sichtbar.
         </p>
       </div>
     );
@@ -466,7 +491,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
   const aiTotalWarroomCharged = aiCostRows.reduce((s, r) => s + r.warroom_charged, 0);
 
   return (
-    <div className={`fade-in tc-wrap ${isDefconLocked ? 'tc-wrap-alert' : ''}`}>
+    <div className={`fade-in tc-wrap ${isDefconLocked || escalatedQmL2Count > 0 ? 'tc-wrap-alert' : ''}`}>
       <style>{techStyles}</style>
 
       {isDefconLocked && (
@@ -488,6 +513,28 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
           </div>
           <button type="button" className="tc-chip tc-chip-alert" onClick={() => setSubTab('security')}>
             Zum Notfall-Leitstand
+          </button>
+        </div>
+      )}
+
+      {escalatedQmL2Count > 0 && (
+        <div
+          role="alert"
+          className="tc-between"
+          style={{
+            marginBottom: '1.1rem',
+            padding: '0.85rem 1.1rem',
+            borderRadius: '10px',
+            background: '#FEF2F2',
+            border: '2px solid #DC2626',
+            color: '#991B1B',
+          }}
+        >
+          <div style={{ fontSize: '0.86rem' }}>
+            <strong>QM-AUDIT-BLOCKER (STUFE 2 ROT):</strong> {escalatedQmL2Count} überfällige(r) Pflicht-Prüflauf/Läufe warten auf 1-Klick-Quittierung.
+          </div>
+          <button type="button" className="tc-chip tc-chip-alert" onClick={() => setSubTab('qm')}>
+            Jetzt abhaken
           </button>
         </div>
       )}
@@ -534,7 +581,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
             Flügel B: Technische Leitwarte &amp; Organ-Überwachung
           </h2>
           <span style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>
-            7-Säulen Art. 32 DSGVO Diagnose · GitHub-Vercel-Supabase-Drift · Hetzner-Redundanz · DEFCON &amp; KI-Radar
+            7-Säulen Art. 32 DSGVO Diagnose · Autarke QM-/ISMS-Engine · GitHub-Vercel-Supabase-Drift · Hetzner-Redundanz · DEFCON &amp; KI-Radar
           </span>
         </div>
         <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
@@ -561,6 +608,31 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
             }}
           >
             {isDefconLocked ? 'HAUS DICHT' : activeQuarantineCount > 0 ? `${activeQuarantineCount} Quarantäne` : 'NORMAL'}
+          </div>
+        </div>
+
+        <div
+          className={`tc-kpi ${escalatedQmL2Count > 0 ? 'tc-kpi-alert' : ''}`}
+          style={{ cursor: 'pointer' }}
+          onClick={() => setSubTab('qm')}
+          title="Zu den 1-Klick-QM-Protokollen & dem Mittwoch-15-Uhr-Sirenen-Test springen"
+        >
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+            QM-Protokolle (ISO)
+          </div>
+          <div
+            style={{
+              fontSize: '1.25rem',
+              fontWeight: 800,
+              color: escalatedQmL2Count > 0 ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)',
+              marginTop: '0.2rem',
+            }}
+          >
+            {escalatedQmL2Count > 0
+              ? `${escalatedQmL2Count} ESKALATION`
+              : openQmRunsCount > 0
+              ? `${openQmRunsCount} OFFEN`
+              : 'ALLES OK'}
           </div>
         </div>
 
@@ -654,6 +726,15 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
           onClick={() => setSubTab('checkups')}
         >
           Diagnose- &amp; Selbstheilungs-Logs ({logs.length})
+        </button>
+        <button
+          type="button"
+          className={`tc-tab ${
+            subTab === 'qm' ? 'tc-tab-active' : escalatedQmL2Count > 0 ? 'tc-tab-alert' : ''
+          }`}
+          onClick={() => setSubTab('qm')}
+        >
+          QM-Protokolle &amp; Sirenen-Test{openQmRunsCount > 0 ? ` (${openQmRunsCount})` : ''}
         </button>
         <button
           type="button"
@@ -766,6 +847,18 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
         <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--mgmt-muted, #475569)' }}>
           Lade Technik-Leitwarte...
         </div>
+      ) : subTab === 'qm' ? (
+        <QmControlPanel
+          onDataChanged={() => {
+            loadTechState();
+            onDataChanged?.();
+          }}
+          onFeedback={(msg) => {
+            setErrorMsg(null);
+            setFeedbackMsg(msg);
+          }}
+          onError={(msg) => setErrorMsg(msg)}
+        />
       ) : subTab === 'security' ? (
         <SecurityDefensePanel
           onDataChanged={() => {
