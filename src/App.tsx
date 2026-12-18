@@ -23,6 +23,7 @@ import {
 import TaskManager from './components/TaskManager';
 import FinanceAndBillingCenter from './components/FinanceAndBillingCenter';
 import CrmPipelineCenter from './components/CrmPipelineCenter';
+import ContactsAndCalendarCenter from './components/ContactsAndCalendarCenter';
 import AffiliateCenter from './components/AffiliateCenter';
 import HqBookingsCenter from './components/HqBookingsCenter';
 import SaasControlCenter from './components/SaasControlCenter';
@@ -37,6 +38,7 @@ type ManagementView =
   | 'tasks'
   | 'finance'
   | 'crm'
+  | 'contacts'
   | 'affiliate'
   | 'bookings'
   | 'saas'
@@ -228,6 +230,9 @@ interface DashboardKpis {
   activeLeads: number;
   pipelineEur: number;
   handedOffFoerder: number;
+  contactsCount: number;
+  contactsOptInCount: number;
+  upcomingCalendarEvents: number;
   affiliateActivePartners: number;
   affiliateEligibleEur: number;
   upcomingBookings: number;
@@ -250,6 +255,9 @@ const INITIAL_KPIS: DashboardKpis = {
   activeLeads: 0,
   pipelineEur: 0,
   handedOffFoerder: 0,
+  contactsCount: 0,
+  contactsOptInCount: 0,
+  upcomingCalendarEvents: 0,
   affiliateActivePartners: 0,
   affiliateEligibleEur: 0,
   upcomingBookings: 0,
@@ -326,36 +334,56 @@ function ManagementWorkspaceGuard({
     const nowMs = Date.now();
     const since24h = new Date(nowMs - 86400000).toISOString();
 
-    const [tasksRes, docsRes, txRes, crmRes, chatRes, affPartnersRes, affCommRes] =
-      await Promise.allSettled([
-        supabase.from('tasks').select('status, due_date').eq('workspace_id', wsId),
-        supabase
-          .from('sonar_billing_documents')
-          .select('doc_category, rechnungs_nummer, brutto_betrag, zahlbetrag, zahlungs_status')
-          .eq('workspace_id', wsId),
-        supabase
-          .from('transactions')
-          .select('amount, direction, status, reference_code')
-          .eq('workspace_id', wsId),
-        supabase
-          .from('management_crm_leads')
-          .select('estimated_value_eur, foerder_firma_id')
-          .eq('workspace_id', wsId)
-          .eq('is_archived', false),
-        supabase
-          .from('chat_messages')
-          .select('sender_id, recipient_id, created_at')
-          .eq('workspace_id', wsId),
-        supabase
-          .from('affiliate_partners')
-          .select('status')
-          .eq('workspace_id', wsId),
-        supabase
-          .from('affiliate_commissions')
-          .select('commission_net_eur')
-          .eq('workspace_id', wsId)
-          .eq('status', 'eligible'),
-      ]);
+    const [
+      tasksRes,
+      docsRes,
+      txRes,
+      crmRes,
+      contactsRes,
+      calEventsRes,
+      chatRes,
+      affPartnersRes,
+      affCommRes,
+    ] = await Promise.allSettled([
+      supabase.from('tasks').select('status, due_date').eq('workspace_id', wsId),
+      supabase
+        .from('sonar_billing_documents')
+        .select('doc_category, rechnungs_nummer, brutto_betrag, zahlbetrag, zahlungs_status')
+        .eq('workspace_id', wsId),
+      supabase
+        .from('transactions')
+        .select('amount, direction, status, reference_code')
+        .eq('workspace_id', wsId),
+      supabase
+        .from('management_crm_leads')
+        .select('estimated_value_eur, foerder_firma_id')
+        .eq('workspace_id', wsId)
+        .eq('is_archived', false),
+      supabase
+        .from('sonar_contacts')
+        .select('birthday_opt_in')
+        .eq('workspace_id', wsId)
+        .eq('is_archived', false),
+      supabase
+        .from('sonar_calendar_events')
+        .select('starts_at, status')
+        .eq('workspace_id', wsId)
+        .neq('status', 'cancelled')
+        .gte('starts_at', nowIso),
+      supabase
+        .from('chat_messages')
+        .select('sender_id, recipient_id, created_at')
+        .eq('workspace_id', wsId),
+      supabase
+        .from('affiliate_partners')
+        .select('status')
+        .eq('workspace_id', wsId),
+      supabase
+        .from('affiliate_commissions')
+        .select('commission_net_eur')
+        .eq('workspace_id', wsId)
+        .eq('status', 'eligible'),
+    ]);
 
     const taskRows: Array<{ status?: string | null; due_date?: string | null }> =
       tasksRes.status === 'fulfilled' ? tasksRes.value.data || [] : [];
@@ -403,6 +431,13 @@ function ManagementWorkspaceGuard({
       crmRes.status === 'fulfilled' ? crmRes.value.data || [] : [];
     const pipelineEur = crmRows.reduce((s, l) => s + Number(l.estimated_value_eur || 0), 0);
     const handedOffFoerder = crmRows.filter((l) => Boolean(l.foerder_firma_id)).length;
+
+    const contactRows: Array<{ birthday_opt_in?: boolean | null }> =
+      contactsRes.status === 'fulfilled' ? contactsRes.value.data || [] : [];
+    const contactsCount = contactRows.length;
+    const contactsOptInCount = contactRows.filter((c) => Boolean(c.birthday_opt_in)).length;
+    const upcomingCalendarEvents =
+      calEventsRes.status === 'fulfilled' ? (calEventsRes.value.data || []).length : 0;
 
     const rawChat: Array<{
       sender_id?: string | null;
@@ -514,6 +549,9 @@ function ManagementWorkspaceGuard({
       activeLeads: crmRows.length,
       pipelineEur,
       handedOffFoerder,
+      contactsCount,
+      contactsOptInCount,
+      upcomingCalendarEvents,
       affiliateActivePartners,
       affiliateEligibleEur,
       upcomingBookings,
@@ -670,6 +708,13 @@ function ManagementWorkspaceGuard({
             </button>
             <button
               type="button"
+              className={`mgmt-nav-btn ${activeView === 'contacts' ? 'mgmt-nav-active' : ''}`}
+              onClick={() => setActiveView('contacts')}
+            >
+              Kontakte &amp; Kalender ({kpis.contactsCount})
+            </button>
+            <button
+              type="button"
               className={`mgmt-nav-btn ${kpis.affiliateEligibleEur >= 50 ? 'mgmt-nav-alert' : ''} ${activeView === 'affiliate' ? 'mgmt-nav-active' : ''}`}
               onClick={() => setActiveView('affiliate')}
             >
@@ -774,6 +819,27 @@ function ManagementWorkspaceGuard({
                         <div className="mgmt-row">
                           <span style={{ color: 'var(--mgmt-muted)' }}>Ans Fördercockpit</span>
                           <strong style={{ color: 'var(--mgmt-blue)' }}>{kpis.handedOffFoerder}</strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Adressbuch, CSV- und vCard-Import, Geburtstagsgrüße und Kalender öffnen"
+                      className="hover-scale mgmt-card"
+                      onClick={() => setActiveView('contacts')}
+                      onKeyDown={(e) => handleCardKeyDown(e, 'contacts')}
+                    >
+                      <h2 className="mgmt-card-title">Kontakte &amp; Kalender</h2>
+                      <div className="mgmt-card-box">
+                        <div className="mgmt-row">
+                          <span style={{ color: 'var(--mgmt-muted)' }}>Kontakte / Gruß-Opt-in</span>
+                          <strong>{kpis.contactsCount} / {kpis.contactsOptInCount}</strong>
+                        </div>
+                        <div className="mgmt-row">
+                          <span style={{ color: 'var(--mgmt-muted)' }}>Anstehende Termine</span>
+                          <strong style={{ color: 'var(--mgmt-blue)' }}>{kpis.upcomingCalendarEvents}</strong>
                         </div>
                       </div>
                     </div>
@@ -898,6 +964,7 @@ function ManagementWorkspaceGuard({
             {activeView === 'tasks' && <TaskManager onDataChanged={loadKpis} />}
             {activeView === 'finance' && <FinanceAndBillingCenter onDataChanged={loadKpis} />}
             {activeView === 'crm' && <CrmPipelineCenter onDataChanged={loadKpis} />}
+            {activeView === 'contacts' && <ContactsAndCalendarCenter onDataChanged={loadKpis} />}
             {activeView === 'affiliate' && <AffiliateCenter onDataChanged={loadKpis} />}
             {activeView === 'bookings' && isHqWorkspace && <HqBookingsCenter onDataChanged={loadKpis} />}
             {activeView === 'saas' && isHqWorkspace && <SaasControlCenter onDataChanged={loadKpis} />}
