@@ -1,6 +1,6 @@
 // src/components/TechControlRoom.tsx
-// Flügel B: Technische Leitwarte, 7-Säulen-Diagnose, QM-/ISMS-Engine, DEFCON, Deployment-Drift & Organ-Registry
-// im Papier-Weiß- / Schiefer-Dark- & 3-Farben-Design (0 Emojis)
+// Flügel B: Technische Leitwarte, 7-Säulen-Diagnose, Support- & Störungs-Leitstand (6.6d), QM-/ISMS-Engine,
+// DEFCON, Deployment-Drift & Organ-Registry im Papier-Weiß- / Schiefer-Dark- & 3-Farben-Design (0 Emojis)
 
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabase';
@@ -8,6 +8,7 @@ import { HQ_WORKSPACE_ID, useManagement } from '../lib/managementContext';
 import AiUpdateRadarPanel from './AiUpdateRadarPanel';
 import SecurityDefensePanel from './SecurityDefensePanel';
 import QmControlPanel from './QmControlPanel';
+import SupportControlPanel from './SupportControlPanel';
 
 interface SystemCheckLogRow {
   id: string;
@@ -35,6 +36,8 @@ interface TechAlertTicket {
   subject: string;
   ticket_type: string;
   status: string;
+  sla_class?: string | null;
+  sla_due_at?: string | null;
   created_at: string;
 }
 
@@ -192,13 +195,15 @@ function errMsg(err: unknown, fallback: string): string {
 
 export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () => void }) {
   const { isHqWorkspace, actorId, actorEmail, actorName } = useManagement();
-  const [subTab, setSubTab] = useState<'checkups' | 'qm' | 'security' | 'ai_costs' | 'organs' | 'radar_audit'>('checkups');
+  const [subTab, setSubTab] = useState<'checkups' | 'support' | 'qm' | 'security' | 'ai_costs' | 'organs' | 'radar_audit'>('checkups');
   const [costPeriod, setCostPeriod] = useState<string>(() => getCurrentBerlinPeriod());
   const [aiCostRows, setAiCostRows] = useState<AiCostSummaryRow[]>([]);
   const [aiCostLoading, setAiCostLoading] = useState<boolean>(false);
   const [aiCostError, setAiCostError] = useState<string | null>(null);
   const [logs, setLogs] = useState<SystemCheckLogRow[]>([]);
   const [techTickets, setTechTickets] = useState<TechAlertTicket[]>([]);
+  const [openSupportCount, setOpenSupportCount] = useState<number>(0);
+  const [overdueSupportCount, setOverdueSupportCount] = useState<number>(0);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
   const [deployments, setDeployments] = useState<DeploymentSummaryItem[]>([]);
   const [openRadarCount, setOpenRadarCount] = useState<number>(0);
@@ -235,10 +240,10 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
         supabase.from('system_check_logs').select('*').order('created_at', { ascending: false }).limit(25),
         supabase
           .from('support_tickets')
-          .select('id, subject, ticket_type, status, created_at')
+          .select('id, subject, ticket_type, status, sla_class, sla_due_at, created_at')
           .not('status', 'in', '("closed","resolved")')
           .order('created_at', { ascending: false })
-          .limit(30),
+          .limit(50),
         supabase
           .from('management_audit_log')
           .select('id, actor_email, actor_name, domain, action, summary, created_at')
@@ -276,6 +281,10 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
       setLogs((logsRes.data as SystemCheckLogRow[]) || []);
 
       const openTickets = (ticketsRes.data as TechAlertTicket[]) || [];
+      setOpenSupportCount(openTickets.length);
+      setOverdueSupportCount(
+        openTickets.filter((t) => Boolean(t.sla_due_at && new Date(t.sla_due_at).getTime() < Date.now())).length
+      );
       setTechTickets(
         openTickets.filter(
           (t) =>
@@ -365,7 +374,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
           Flügel B ist exklusiv für das SONAR HQ reserviert
         </h2>
         <p style={{ color: 'var(--mgmt-muted, #475569)', marginTop: '0.75rem' }}>
-          System-Diagnose, QM-/ISMS-Engine, DEFCON-Notfallschalter, Organ-Registry und KI-/Infrastruktur-Überwachung sind nur im HQ-Workspace sichtbar.
+          System-Diagnose, Support-Leitstand, QM-/ISMS-Engine, DEFCON-Notfallschalter, Organ-Registry und KI-/Infrastruktur-Überwachung sind nur im HQ-Workspace sichtbar.
         </p>
       </div>
     );
@@ -581,7 +590,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
             Flügel B: Technische Leitwarte &amp; Organ-Überwachung
           </h2>
           <span style={{ fontSize: '0.8rem', color: 'var(--mgmt-muted, #475569)' }}>
-            7-Säulen Art. 32 DSGVO Diagnose · Autarke QM-/ISMS-Engine · GitHub-Vercel-Supabase-Drift · Hetzner-Redundanz · DEFCON &amp; KI-Radar
+            7-Säulen Art. 32 DSGVO Diagnose · Zentraler Support-Leitstand (SLA) · Autarke QM-/ISMS-Engine · Drift-Wächter · DEFCON &amp; KI-Radar
           </span>
         </div>
         <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
@@ -608,6 +617,31 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
             }}
           >
             {isDefconLocked ? 'HAUS DICHT' : activeQuarantineCount > 0 ? `${activeQuarantineCount} Quarantäne` : 'NORMAL'}
+          </div>
+        </div>
+
+        <div
+          className={`tc-kpi ${overdueSupportCount > 0 ? 'tc-kpi-alert' : ''}`}
+          style={{ cursor: 'pointer' }}
+          onClick={() => setSubTab('support')}
+          title="Zum zentralen Support- & Störungs-Leitstand (SLA P1–P4) springen"
+        >
+          <div style={{ fontSize: '0.73rem', color: 'var(--mgmt-muted, #475569)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+            Support &amp; Störungen
+          </div>
+          <div
+            style={{
+              fontSize: '1.25rem',
+              fontWeight: 800,
+              color: overdueSupportCount > 0 ? 'var(--mgmt-orange, #C2410C)' : 'var(--mgmt-blue, #0F3D6E)',
+              marginTop: '0.2rem',
+            }}
+          >
+            {overdueSupportCount > 0
+              ? `${overdueSupportCount} SLA-ALARM`
+              : openSupportCount > 0
+              ? `${openSupportCount} OFFEN`
+              : 'ALLES OK'}
           </div>
         </div>
 
@@ -730,6 +764,15 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
         <button
           type="button"
           className={`tc-tab ${
+            subTab === 'support' ? 'tc-tab-active' : overdueSupportCount > 0 ? 'tc-tab-alert' : ''
+          }`}
+          onClick={() => setSubTab('support')}
+        >
+          Support &amp; Störungen{openSupportCount > 0 ? ` (${openSupportCount})` : ''}
+        </button>
+        <button
+          type="button"
+          className={`tc-tab ${
             subTab === 'qm' ? 'tc-tab-active' : escalatedQmL2Count > 0 ? 'tc-tab-alert' : ''
           }`}
           onClick={() => setSubTab('qm')}
@@ -810,7 +853,7 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
         </div>
       )}
 
-      {techTickets.length > 0 && (
+      {techTickets.length > 0 && subTab !== 'support' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1.2rem' }}>
           {techTickets.map((t) => (
             <div
@@ -847,6 +890,18 @@ export default function TechControlRoom({ onDataChanged }: { onDataChanged?: () 
         <div style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--mgmt-muted, #475569)' }}>
           Lade Technik-Leitwarte...
         </div>
+      ) : subTab === 'support' ? (
+        <SupportControlPanel
+          onDataChanged={() => {
+            loadTechState();
+            onDataChanged?.();
+          }}
+          onFeedback={(msg) => {
+            setErrorMsg(null);
+            setFeedbackMsg(msg);
+          }}
+          onError={(msg) => setErrorMsg(msg)}
+        />
       ) : subTab === 'qm' ? (
         <QmControlPanel
           onDataChanged={() => {
