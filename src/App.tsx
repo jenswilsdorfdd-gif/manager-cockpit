@@ -23,6 +23,7 @@ import {
 import TaskManager from './components/TaskManager';
 import FinanceAndBillingCenter from './components/FinanceAndBillingCenter';
 import CrmPipelineCenter from './components/CrmPipelineCenter';
+import AffiliateCenter from './components/AffiliateCenter';
 import HqBookingsCenter from './components/HqBookingsCenter';
 import SaasControlCenter from './components/SaasControlCenter';
 import TechControlRoom from './components/TechControlRoom';
@@ -31,7 +32,17 @@ import HqSecurityGate from './components/HqSecurityGate';
 import MobileEmergencyScreen from './components/MobileEmergencyScreen';
 
 export type RouteMode = PublicRoute | 'barrierefreiheit';
-type ManagementView = 'dashboard' | 'tasks' | 'finance' | 'crm' | 'bookings' | 'saas' | 'legal' | 'chat' | 'tech';
+type ManagementView =
+  | 'dashboard'
+  | 'tasks'
+  | 'finance'
+  | 'crm'
+  | 'affiliate'
+  | 'bookings'
+  | 'saas'
+  | 'legal'
+  | 'chat'
+  | 'tech';
 type ThemeMode = 'light' | 'dark';
 
 const ROUTE_PATHS: Record<RouteMode, string> = {
@@ -217,6 +228,8 @@ interface DashboardKpis {
   activeLeads: number;
   pipelineEur: number;
   handedOffFoerder: number;
+  affiliateActivePartners: number;
+  affiliateEligibleEur: number;
   upcomingBookings: number;
   upcomingBookingsJens: number;
   upcomingBookingsNico: number;
@@ -237,6 +250,8 @@ const INITIAL_KPIS: DashboardKpis = {
   activeLeads: 0,
   pipelineEur: 0,
   handedOffFoerder: 0,
+  affiliateActivePartners: 0,
+  affiliateEligibleEur: 0,
   upcomingBookings: 0,
   upcomingBookingsJens: 0,
   upcomingBookingsNico: 0,
@@ -311,26 +326,36 @@ function ManagementWorkspaceGuard({
     const nowMs = Date.now();
     const since24h = new Date(nowMs - 86400000).toISOString();
 
-    const [tasksRes, docsRes, txRes, crmRes, chatRes] = await Promise.allSettled([
-      supabase.from('tasks').select('status, due_date').eq('workspace_id', wsId),
-      supabase
-        .from('sonar_billing_documents')
-        .select('doc_category, rechnungs_nummer, brutto_betrag, zahlbetrag, zahlungs_status')
-        .eq('workspace_id', wsId),
-      supabase
-        .from('transactions')
-        .select('amount, direction, status, reference_code')
-        .eq('workspace_id', wsId),
-      supabase
-        .from('management_crm_leads')
-        .select('estimated_value_eur, foerder_firma_id')
-        .eq('workspace_id', wsId)
-        .eq('is_archived', false),
-      supabase
-        .from('chat_messages')
-        .select('sender_id, recipient_id, created_at')
-        .eq('workspace_id', wsId),
-    ]);
+    const [tasksRes, docsRes, txRes, crmRes, chatRes, affPartnersRes, affCommRes] =
+      await Promise.allSettled([
+        supabase.from('tasks').select('status, due_date').eq('workspace_id', wsId),
+        supabase
+          .from('sonar_billing_documents')
+          .select('doc_category, rechnungs_nummer, brutto_betrag, zahlbetrag, zahlungs_status')
+          .eq('workspace_id', wsId),
+        supabase
+          .from('transactions')
+          .select('amount, direction, status, reference_code')
+          .eq('workspace_id', wsId),
+        supabase
+          .from('management_crm_leads')
+          .select('estimated_value_eur, foerder_firma_id')
+          .eq('workspace_id', wsId)
+          .eq('is_archived', false),
+        supabase
+          .from('chat_messages')
+          .select('sender_id, recipient_id, created_at')
+          .eq('workspace_id', wsId),
+        supabase
+          .from('affiliate_partners')
+          .select('status')
+          .eq('workspace_id', wsId),
+        supabase
+          .from('affiliate_commissions')
+          .select('commission_net_eur')
+          .eq('workspace_id', wsId)
+          .eq('status', 'eligible'),
+      ]);
 
     const taskRows: Array<{ status?: string | null; due_date?: string | null }> =
       tasksRes.status === 'fulfilled' ? tasksRes.value.data || [] : [];
@@ -388,6 +413,17 @@ function ManagementWorkspaceGuard({
       (m) => m.recipient_id === null || m.recipient_id === actorId || m.sender_id === actorId
     );
     const recentChat = chatRows.filter((m) => Boolean(m.created_at && m.created_at >= since24h)).length;
+
+    const affPartners: Array<{ status?: string | null }> =
+      affPartnersRes.status === 'fulfilled' ? affPartnersRes.value.data || [] : [];
+    const affiliateActivePartners = affPartners.filter((p) => p.status === 'active').length;
+
+    const affCommRows: Array<{ commission_net_eur?: number | null }> =
+      affCommRes.status === 'fulfilled' ? affCommRes.value.data || [] : [];
+    const affiliateEligibleEur = affCommRows.reduce(
+      (s, c) => s + Number(c.commission_net_eur || 0),
+      0
+    );
 
     let upcomingBookings = 0;
     let upcomingBookingsJens = 0;
@@ -478,6 +514,8 @@ function ManagementWorkspaceGuard({
       activeLeads: crmRows.length,
       pipelineEur,
       handedOffFoerder,
+      affiliateActivePartners,
+      affiliateEligibleEur,
       upcomingBookings,
       upcomingBookingsJens,
       upcomingBookingsNico,
@@ -630,6 +668,13 @@ function ManagementWorkspaceGuard({
             <button type="button" className={`mgmt-nav-btn ${activeView === 'crm' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('crm')}>
               CRM &amp; Pipeline ({kpis.activeLeads})
             </button>
+            <button
+              type="button"
+              className={`mgmt-nav-btn ${kpis.affiliateEligibleEur >= 50 ? 'mgmt-nav-alert' : ''} ${activeView === 'affiliate' ? 'mgmt-nav-active' : ''}`}
+              onClick={() => setActiveView('affiliate')}
+            >
+              Affiliate ({kpis.affiliateActivePartners})
+            </button>
             {isHqWorkspace && (
               <button type="button" className={`mgmt-nav-btn ${activeView === 'bookings' ? 'mgmt-nav-active' : ''}`} onClick={() => setActiveView('bookings')}>
                 Buchungen ({kpis.upcomingBookings})
@@ -733,6 +778,27 @@ function ManagementWorkspaceGuard({
                       </div>
                     </div>
 
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Affiliate-Programm und ZUGFeRD-Gutschriften öffnen"
+                      className={`hover-scale mgmt-card ${kpis.affiliateEligibleEur >= 50 ? 'mgmt-card-alert' : ''}`}
+                      onClick={() => setActiveView('affiliate')}
+                      onKeyDown={(e) => handleCardKeyDown(e, 'affiliate')}
+                    >
+                      <h2 className="mgmt-card-title">Affiliate &amp; Gutschriften</h2>
+                      <div className="mgmt-card-box">
+                        <div className="mgmt-row">
+                          <span style={{ color: 'var(--mgmt-muted)' }}>Aktive Empfehler</span>
+                          <strong style={{ color: 'var(--mgmt-blue)' }}>{kpis.affiliateActivePartners}</strong>
+                        </div>
+                        <div className="mgmt-row" style={{ color: kpis.affiliateEligibleEur >= 50 ? 'var(--mgmt-orange)' : 'var(--mgmt-muted)' }}>
+                          <span>Auszahlungsreif (Netto)</span>
+                          <strong>{fmtEur(kpis.affiliateEligibleEur)} €</strong>
+                        </div>
+                      </div>
+                    </div>
+
                     {isHqWorkspace && (
                       <div
                         role="button"
@@ -832,6 +898,7 @@ function ManagementWorkspaceGuard({
             {activeView === 'tasks' && <TaskManager onDataChanged={loadKpis} />}
             {activeView === 'finance' && <FinanceAndBillingCenter onDataChanged={loadKpis} />}
             {activeView === 'crm' && <CrmPipelineCenter onDataChanged={loadKpis} />}
+            {activeView === 'affiliate' && <AffiliateCenter onDataChanged={loadKpis} />}
             {activeView === 'bookings' && isHqWorkspace && <HqBookingsCenter onDataChanged={loadKpis} />}
             {activeView === 'saas' && isHqWorkspace && <SaasControlCenter onDataChanged={loadKpis} />}
             {activeView === 'legal' && isHqWorkspace && <LegalDocsManager onDataChanged={loadKpis} />}
