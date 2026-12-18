@@ -4,7 +4,7 @@
 // - Stufe 3.4: Dediziertes Grün + SONAR-Orange (#C2410C) Farbschema exklusiv für /foerdercockpit (alle anderen Seiten bleiben unverändert)
 // - BFSG / BITV 2.0 / WCAG 2.1 AA Barrierefreiheits-Leiste (Schriftgröße 100/112/125%, Hochkontrast, Link-Unterstreichung, Bewegungs-Stopp)
 // - Direkter Sprunglink zum Hauptinhalt (Skip-Link) & durchgängige :focus-visible Tastatur-Fokusringe
-// - Stufe 6.6e: Rechtssichere eigene SONAR Trust- & Qualitäts-Siegel (SONAR EIGENSTANDARD, § 5 UWG konform)
+// - Stufe 6.6e: Offene, freistehende eigene SONAR Trust- & Qualitäts-Siegel (SONAR EIGENSTANDARD, § 5 UWG konform – ohne Box-in-Box)
 // - Subdomain-Logins dezent ganz unten neben dem Copyright
 
 import {
@@ -361,62 +361,50 @@ const PUBLIC_THEME_CSS = `
     align-items: stretch;
   }
 
-  /* --- STUFE 6.6e: ARCHITEKTONISCHE SONAR FINELINE-SIEGEL (0 EXTRA-FARBEN) --- */
+  /* --- STUFE 6.6e: OFFENE, FREISTEHENDE SONAR SIEGEL (KEINE BOX-IN-BOX, VOLLE HÖHE) --- */
   .sh-trust-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+    gap: 22px 26px;
+    padding-top: 20px;
+    border-top: 1px solid #E2E8F0;
+  }
+  .sh-trust-grid-compact {
+    gap: 16px 22px;
+    padding-top: 2px;
+    border-top: none;
   }
   .sh-trust-seal {
-    position: relative;
     display: flex;
-    align-items: flex-start;
-    gap: 13px;
-    padding: 14px 16px;
-    border-radius: 12px;
-    background-color: #F8FAFC;
-    border: 1px solid #CBD5E1;
-    transition: border-color 0.16s ease, box-shadow 0.16s ease;
-  }
-  .sh-trust-seal::before {
-    content: '';
-    position: absolute;
-    top: 12px;
-    bottom: 12px;
-    left: 0;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background-color: #0B1329;
-  }
-  .sh-trust-seal:hover {
-    border-color: #0B1329;
-    box-shadow: 0 4px 14px rgba(11, 19, 41, 0.06);
+    align-items: stretch;
+    gap: 14px;
+    padding: 2px 0;
+    background: transparent;
+    border: none;
   }
   .sh-trust-seal-compact {
-    padding: 11px 14px;
-    gap: 11px;
+    gap: 12px;
   }
-  .sh-trust-seal-compact::before {
-    top: 10px;
-    bottom: 10px;
-  }
-  .sh-trust-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    background-color: #FFFFFF;
-    border: 1px solid #CBD5E1;
-    color: #0B1329;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  .sh-trust-emblem {
+    position: relative;
+    width: 60px;
+    min-height: 56px;
     flex-shrink: 0;
-    margin-top: 1px;
+    color: #0B1329;
   }
-  .sh-trust-seal-compact .sh-trust-icon {
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
+  .sh-trust-seal-compact .sh-trust-emblem {
+    width: 50px;
+    min-height: 48px;
+  }
+  .sh-trust-emblem svg {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: calc(100% - 6px);
+    display: block;
   }
   .sh-trust-kicker {
     display: inline-flex;
@@ -600,20 +588,10 @@ const PUBLIC_THEME_CSS = `
     color: #FFFFFF;
     border-color: #064E3B;
   }
-  .sh-theme-foerder .sh-trust-seal {
-    background-color: #F3FBF6;
-    border-color: #BBF7D0;
+  .sh-theme-foerder .sh-trust-grid {
+    border-top-color: #BBF7D0;
   }
-  .sh-theme-foerder .sh-trust-seal::before {
-    background-color: #15803D;
-  }
-  .sh-theme-foerder .sh-trust-seal:hover {
-    border-color: #15803D;
-    box-shadow: 0 4px 14px rgba(6, 78, 59, 0.08);
-  }
-  .sh-theme-foerder .sh-trust-icon {
-    background-color: #FFFFFF;
-    border-color: #86EFAC;
+  .sh-theme-foerder .sh-trust-emblem {
     color: #15803D;
   }
   .sh-theme-foerder .sh-input,
@@ -669,15 +647,17 @@ const PUBLIC_THEME_CSS = `
   }
   .sh-high-contrast .sh-header,
   .sh-high-contrast .sh-footer,
-  .sh-high-contrast .sh-card,
-  .sh-high-contrast .sh-trust-seal,
-  .sh-high-contrast .sh-trust-icon {
+  .sh-high-contrast .sh-card {
     background-color: #FFFFFF !important;
     border-color: #000000 !important;
     border-width: 2px !important;
+  }
+  .sh-high-contrast .sh-trust-grid {
+    border-top-color: #000000 !important;
+  }
+  .sh-high-contrast .sh-trust-emblem {
     color: #000000 !important;
   }
-  .sh-high-contrast .sh-trust-seal::before,
   .sh-high-contrast .sh-trust-kicker-dot {
     background-color: #000000 !important;
   }
@@ -761,7 +741,7 @@ export function SonarSignalLogo({
   );
 }
 
-// Stufe 6.6e: Rechtssichere eigene SONAR Trust- & Qualitäts-Siegel (SONAR EIGENSTANDARD, § 5 UWG konform – 0 Extra-Farben, keine Fremdplaketten)
+// Stufe 6.6e: Offene, freistehende eigene SONAR Trust- & Qualitäts-Siegel (SONAR EIGENSTANDARD, § 5 UWG konform – keine Box-in-Box, volle Zeilenhöhe)
 export function SonarTrustSeals({
   compact = false,
   variant = 'default',
@@ -774,27 +754,62 @@ export function SonarTrustSeals({
   const detailColor =
     variant === 'foerder' ? FOERDER_PALETTE.greenMid : SONAR_PALETTE.navyMid;
   const accentColor = SONAR_PALETTE.ochre;
-  const iconSize = compact ? 19 : 21;
+
+  // Gemeinsamer, offener SONAR-Fineline-Siegelrahmen (ohne Box, ohne Fremdstempel-Optik)
+  const renderSealRing = () => (
+    <>
+      <circle
+        cx="26"
+        cy="26"
+        r="23.5"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeOpacity="0.22"
+      />
+      <path
+        d="M9.5 11.5a22 22 0 0 1 33 0"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeOpacity="0.45"
+        strokeLinecap="round"
+      />
+      <path
+        d="M42.5 40.5a22 22 0 0 1-33 0"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeOpacity="0.45"
+        strokeLinecap="round"
+      />
+      <circle cx="26" cy="2.5" r="1.8" fill={accentColor} stroke="none" />
+    </>
+  );
 
   const items = [
     {
       kicker: 'SONAR EIGENSTANDARD',
       title: 'Sicherheits-Architektur',
       detail: 'EU-Datenbank (DE) · Zero-Standing-Access · 2FA & Notfall-Lockdown',
-      icon: (
+      emblem: (
         <svg
-          width={iconSize}
-          height={iconSize}
-          viewBox="0 0 24 24"
+          viewBox="0 0 52 52"
+          preserveAspectRatio="xMidYMid meet"
           fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
           aria-hidden="true"
         >
-          <path d="M12 2.8 19.5 5.8v5.8c0 4.9-3.2 8.4-7.5 9.8-4.3-1.4-7.5-4.9-7.5-9.8V5.8L12 2.8Z" />
-          <path d="M9.2 12.1 11.1 14l3.9-4.1" stroke={accentColor} strokeWidth="2.1" />
+          {renderSealRing()}
+          <path
+            d="M26 12.5 36.5 16.5v8.2c0 6.8-4.5 11.7-10.5 13.8-6-2.1-10.5-7-10.5-13.8v-8.2L26 12.5Z"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <path
+            d="m21.5 25.5 3 3.1 6.3-6.5"
+            stroke={accentColor}
+            strokeWidth="2.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       ),
     },
@@ -802,23 +817,36 @@ export function SonarTrustSeals({
       kicker: 'SONAR EIGENSTANDARD',
       title: 'QM- & Prüfstandard',
       detail: 'Internes QM-/ISMS-Handbuch · Wöchentliche Kontrollen · Live-Monitoring',
-      icon: (
+      emblem: (
         <svg
-          width={iconSize}
-          height={iconSize}
-          viewBox="0 0 24 24"
+          viewBox="0 0 52 52"
+          preserveAspectRatio="xMidYMid meet"
           fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
           aria-hidden="true"
         >
-          <rect x="4" y="3.5" width="16" height="17" rx="2.5" />
-          <path d="M8.5 8.5h7" />
-          <path d="M8.5 12.5h4.2" />
-          <path d="M8.5 16.5h2.5" />
-          <path d="m14.2 15.8 1.4 1.4 3.1-3.3" stroke={accentColor} strokeWidth="2.1" />
+          {renderSealRing()}
+          <rect
+            x="16"
+            y="14"
+            width="20"
+            height="24"
+            rx="3"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
+          <path
+            d="M21 20.5h10M21 25.5h6.5M21 30.5h4"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+          />
+          <path
+            d="m28.5 31 2.1 2.1 4.6-4.8"
+            stroke={accentColor}
+            strokeWidth="2.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       ),
     },
@@ -826,21 +854,30 @@ export function SonarTrustSeals({
       kicker: 'SONAR EIGENSTANDARD',
       title: 'Datenschutz & KI-Schutz',
       detail: 'Lokale Vorab-Schwärzung · Kein KI-Modelltraining · EU-Verarbeitung',
-      icon: (
+      emblem: (
         <svg
-          width={iconSize}
-          height={iconSize}
-          viewBox="0 0 24 24"
+          viewBox="0 0 52 52"
+          preserveAspectRatio="xMidYMid meet"
           fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
           aria-hidden="true"
         >
-          <rect x="4.5" y="10.5" width="15" height="9.5" rx="2.2" />
-          <path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" />
-          <circle cx="12" cy="15.2" r="1.4" fill={accentColor} stroke="none" />
+          {renderSealRing()}
+          <rect
+            x="16.5"
+            y="24"
+            width="19"
+            height="13.5"
+            rx="3"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
+          <path
+            d="M20.5 24v-4.2a5.5 5.5 0 0 1 11 0V24"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <circle cx="26" cy="30.6" r="2.2" fill={accentColor} stroke="none" />
         </svg>
       ),
     },
@@ -848,22 +885,33 @@ export function SonarTrustSeals({
       kicker: 'SONAR EIGENSTANDARD',
       title: 'Business- & Daten-Standards',
       detail: 'ZUGFeRD EN 16931 · 1-Klick-ZIP-Export · DE-Offsite-Backup',
-      icon: (
+      emblem: (
         <svg
-          width={iconSize}
-          height={iconSize}
-          viewBox="0 0 24 24"
+          viewBox="0 0 52 52"
+          preserveAspectRatio="xMidYMid meet"
           fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
           aria-hidden="true"
         >
-          <ellipse cx="12" cy="6.2" rx="7.2" ry="2.7" />
-          <path d="M4.8 6.2v5.4c0 1.5 3.2 2.7 7.2 2.7s7.2-1.2 7.2-2.7V6.2" />
-          <path d="M4.8 11.6v5.4c0 1.5 3.2 2.7 7.2 2.7s7.2-1.2 7.2-2.7v-5.4" />
-          <circle cx="16.2" cy="16.4" r="1.5" fill={accentColor} stroke="none" />
+          {renderSealRing()}
+          <ellipse
+            cx="26"
+            cy="17.5"
+            rx="9.5"
+            ry="3.4"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
+          <path
+            d="M16.5 17.5v7.5c0 1.9 4.3 3.4 9.5 3.4s9.5-1.5 9.5-3.4v-7.5"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
+          <path
+            d="M16.5 25v7.5c0 1.9 4.3 3.4 9.5 3.4s9.5-1.5 9.5-3.4V25"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
+          <circle cx="33.5" cy="33.2" r="2.3" fill={accentColor} stroke="none" />
         </svg>
       ),
     },
@@ -871,25 +919,24 @@ export function SonarTrustSeals({
 
   return (
     <div
-      className="sh-trust-grid"
+      className={`sh-trust-grid ${compact ? 'sh-trust-grid-compact' : ''}`}
       role="region"
       aria-label="SONAR Eigenstandards für Sicherheit, Qualität, Datenschutz und Business-Daten"
-      style={compact ? { gap: '10px' } : undefined}
     >
       {items.map((item) => (
         <div
           key={item.title}
           className={`sh-trust-seal ${compact ? 'sh-trust-seal-compact' : ''}`}
         >
-          <span className="sh-trust-icon">{item.icon}</span>
-          <div style={{ display: 'grid', gap: compact ? '2px' : '3px', minWidth: 0 }}>
+          <span className="sh-trust-emblem">{item.emblem}</span>
+          <div style={{ display: 'grid', gap: compact ? '2px' : '3px', minWidth: 0, alignContent: 'center' }}>
             <span className="sh-trust-kicker">
               <span className="sh-trust-kicker-dot" aria-hidden="true" />
               {item.kicker}
             </span>
             <strong
               style={{
-                fontSize: compact ? '13px' : '13.8px',
+                fontSize: compact ? '13px' : '14px',
                 fontWeight: 800,
                 color: titleColor,
                 lineHeight: 1.25,
@@ -1663,7 +1710,7 @@ export default function PublicLayout({
 
       <footer className="sh-footer sh-zoom-scope">
         <div className="sh-container" style={{ display: 'grid', gap: '20px' }}>
-          {/* STUFE 6.6e: RECHTSSICHERE EIGENE SONAR TRUST- & QUALITÄTS-SIEGEL (§ 5 UWG KONFORM) */}
+          {/* STUFE 6.6e: OFFENE, FREISTEHENDE SONAR TRUST- & QUALITÄTS-SIEGEL (§ 5 UWG KONFORM) */}
           <SonarTrustSeals compact variant={themeVariant} />
 
           {/* FOOTER ZEILE 1: MARKE + IM VERTRIEB DER | UNTERSEITEN | RECHTLICHE UNTERSEITEN */}
