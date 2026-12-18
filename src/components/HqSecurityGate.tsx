@@ -1,5 +1,6 @@
 // src/components/HqSecurityGate.tsx
-// Stufe 6.2d: Verpflichtendes HQ-2FA-Gate (TOTP + 30-Tage-Gerätevertrauen) sowie DEFCON- & Quarantäne-Schranke
+// Stufe 6.2d + Stufe 6.5e-Fix: Verpflichtendes HQ-2FA-Gate (TOTP + update-festes 30-Tage-Gerätevertrauen inkl. Subdomain-Cookie)
+// sowie DEFCON- & Quarantäne-Schranke
 
 import { useState, useEffect, useCallback, type FormEvent, type ReactNode } from 'react';
 import { supabase } from '../supabase';
@@ -27,6 +28,8 @@ export interface HqSecurityGateProps {
   onLogout: () => Promise<void>;
   onNavigateHome: () => void;
 }
+
+const DEVICE_STORAGE_KEY = 'sonar_device_id_v1';
 
 function getThemePalette() {
   let isDark = false;
@@ -66,21 +69,72 @@ function getThemePalette() {
       };
 }
 
+function readDeviceSeedCookie(): string {
+  if (typeof document === 'undefined' || !document.cookie) return '';
+  try {
+    const parts = document.cookie.split(';');
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (trimmed.startsWith(`${DEVICE_STORAGE_KEY}=`)) {
+        const val = decodeURIComponent(trimmed.slice(DEVICE_STORAGE_KEY.length + 1)).trim();
+        if (val.length >= 16) return val;
+      }
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function writeDeviceSeedCookie(seed: string): void {
+  if (typeof document === 'undefined' || !seed) return;
+  try {
+    const attrs = [
+      `${DEVICE_STORAGE_KEY}=${encodeURIComponent(seed)}`,
+      'Path=/',
+      'Max-Age=31536000',
+      'SameSite=Lax',
+    ];
+    if (typeof window !== 'undefined') {
+      const host = String(window.location.hostname || '').toLowerCase();
+      if (host === 'sonar-hub.de' || host.endsWith('.sonar-hub.de')) {
+        attrs.push('Domain=.sonar-hub.de');
+      } else if (host === 'agenturbooster.de' || host.endsWith('.agenturbooster.de')) {
+        attrs.push('Domain=.agenturbooster.de');
+      }
+      if (window.location.protocol === 'https:') {
+        attrs.push('Secure');
+      }
+    }
+    document.cookie = attrs.join('; ');
+  } catch {
+    // Cookie-Schreibschutz im eingebetteten Preview-Kontext ignorieren
+  }
+}
+
 export async function computeSonarDeviceHash(): Promise<string> {
   let seed = '';
   try {
-    seed = localStorage.getItem('sonar_device_id_v1') || '';
-    if (!seed) {
+    // First-Party-Cookie hat Vorrang, damit alle *.sonar-hub.de-Organe denselben Geräte-Seed teilen
+    const cookieSeed = readDeviceSeedCookie();
+    const lsSeed = localStorage.getItem(DEVICE_STORAGE_KEY) || '';
+    seed = cookieSeed || lsSeed;
+    if (!seed || seed.length < 16) {
       seed =
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      localStorage.setItem('sonar_device_id_v1', seed);
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
     }
+    if (lsSeed !== seed) {
+      localStorage.setItem(DEVICE_STORAGE_KEY, seed);
+    }
+    writeDeviceSeedCookie(seed);
   } catch {
-    seed = `${Date.now()}-fallback`;
+    seed = readDeviceSeedCookie() || `${Date.now()}-fallback-device-seed`;
   }
-  const raw = `${seed}|${typeof navigator !== 'undefined' ? navigator.userAgent : 'browser'}`;
+
+  // Stabiler Hash ohne navigator.userAgent (synchron zu OrganSecurityGate.tsx)
+  const raw = `sonar-trusted-device-v2|${seed}`;
   if (typeof crypto !== 'undefined' && crypto.subtle) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
     return Array.from(new Uint8Array(buf))
@@ -232,11 +286,14 @@ export default function HqSecurityGate({
 
       if (trustDevice) {
         const hash = await computeSonarDeviceHash();
-        await supabase.rpc('register_my_trusted_device', {
+        const { error: trustErr } = await supabase.rpc('register_my_trusted_device', {
           p_device_hash: hash,
           p_device_label: 'SONAR HQ Arbeitsgerät (30 Tage)',
           p_days: 30,
         });
+        if (trustErr) {
+          console.error('[SONAR HQ 2FA] 30-Tage-Gerätevertrauen konnte nicht gespeichert werden:', trustErr);
+        }
       }
 
       setCode('');
