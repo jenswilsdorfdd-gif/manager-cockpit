@@ -365,7 +365,7 @@ const PUBLIC_THEME_CSS = `
   .sh-trust-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 18px;
+    gap: 14px;
     padding-top: 4px;
     border-top: none;
   }
@@ -373,7 +373,7 @@ const PUBLIC_THEME_CSS = `
     gap: 16px;
     padding-top: 2px;
   }
-  @media (max-width: 1040px) {
+  @media (max-width: 1120px) {
     .sh-trust-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 20px 24px;
@@ -392,7 +392,7 @@ const PUBLIC_THEME_CSS = `
   .sh-trust-seal {
     display: flex;
     align-items: stretch;
-    gap: 12px;
+    gap: 10px;
     padding: 2px 0;
     background: transparent;
     border: none;
@@ -402,12 +402,12 @@ const PUBLIC_THEME_CSS = `
   }
   .sh-trust-emblem {
     position: relative;
-    width: 64px;
+    width: 56px;
     flex-shrink: 0;
     color: #0B1329;
   }
   .sh-trust-seal-compact .sh-trust-emblem {
-    width: 56px;
+    width: 54px;
   }
   .sh-trust-emblem svg {
     position: absolute;
@@ -431,11 +431,12 @@ const PUBLIC_THEME_CSS = `
     gap: 5px;
     font-size: 9.5px;
     font-weight: 800;
-    letter-spacing: 0.07em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #C2410C;
     line-height: 1.2;
     margin-bottom: 3px;
+    white-space: nowrap;
   }
   .sh-trust-kicker-dot {
     width: 5px;
@@ -449,7 +450,8 @@ const PUBLIC_THEME_CSS = `
     font-weight: 800;
     line-height: 1.25;
     letter-spacing: -0.02em;
-    margin-bottom: 4px;
+    margin-bottom: 3px;
+    white-space: nowrap;
   }
   .sh-trust-seal-compact .sh-trust-title {
     font-size: 12.5px;
@@ -461,13 +463,23 @@ const PUBLIC_THEME_CSS = `
     padding: 0;
     display: grid;
     gap: 1px;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 600;
     line-height: 1.38;
+  }
+  .sh-trust-facts li {
+    white-space: nowrap;
   }
   .sh-trust-seal-compact .sh-trust-facts {
     font-size: 11px;
     line-height: 1.35;
+  }
+  @media (max-width: 560px) {
+    .sh-trust-kicker,
+    .sh-trust-title,
+    .sh-trust-facts li {
+      white-space: normal;
+    }
   }
 
   .sh-input, .sh-select {
@@ -847,7 +859,7 @@ export function SonarTrustSeals({
       kicker: 'SONAR EIGENSTANDARD',
       title: 'QM- & Prüfstandard',
       facts: [
-        'Eigenes QM-/ISMS-Handbuch',
+        'QM- & ISMS-Handbuch',
         'Wöchentliche Kontrollen',
         'Tägliches Live-Monitoring',
       ],
